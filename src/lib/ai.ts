@@ -42,6 +42,34 @@ const BASE_URL = resolveBaseUrl();
 const MODEL = process.env.LLM_MODEL || "llama-3.3-70b-versatile";
 const API_KEY = process.env.LLM_API_KEY || "";
 
+/**
+ * Ordered models to try for one generation.
+ *
+ * Provider capacity errors (503 "high demand", 429) and stalled requests are
+ * common on free tiers, so a congested primary model degrades to a sibling
+ * model instead of dropping the student back to the rules engine. Override the
+ * order with LLM_FALLBACK_MODELS="model-a,model-b".
+ */
+function resolveModelChain(): string[] {
+  const explicit = (process.env.LLM_FALLBACK_MODELS || "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  const fallbacks = explicit.length > 0
+    ? explicit
+    : MODEL.toLowerCase().startsWith("gemini")
+      ? ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+      : [];
+
+  return [MODEL, ...fallbacks.filter((model) => model !== MODEL)];
+}
+
+const MODEL_CHAIN = resolveModelChain();
+
+/** Per-model deadline; a congested model must not consume the whole budget. */
+const ATTEMPT_TIMEOUT_MS = 15_000;
+
 export function isAIEnabled(): boolean {
   return API_KEY.trim().length > 0;
 }
@@ -61,6 +89,7 @@ type RunLog = {
   status: "ok" | "error" | "fallback";
   latencyMs: number;
   error?: string;
+  model?: string;
 };
 
 function logRun(log: RunLog): void {
@@ -72,7 +101,7 @@ function logRun(log: RunLog): void {
         log.userId ?? null,
         log.feature,
         isAIEnabled() ? BASE_URL : "none",
-        isAIEnabled() ? MODEL : "rules-engine",
+        log.model ?? (isAIEnabled() ? MODEL : "rules-engine"),
         log.latencyMs,
         log.status,
         log.error ?? "",
@@ -84,7 +113,7 @@ function logRun(log: RunLog): void {
   }
 }
 
-async function chat(system: string, user: string, jsonMode: boolean, signal: AbortSignal): Promise<string> {
+async function chat(model: string, system: string, user: string, jsonMode: boolean, signal: AbortSignal): Promise<string> {
   const response = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
     signal,
@@ -93,7 +122,7 @@ async function chat(system: string, user: string, jsonMode: boolean, signal: Abo
       authorization: `Bearer ${API_KEY}`,
     },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       temperature: 0.3,
       max_tokens: 1200,
       ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
@@ -140,19 +169,49 @@ export async function generateJSON<T>(
   if (!isAIEnabled()) return null;
 
   const started = Date.now();
+  const failures: string[] = [];
+
+  for (const model of MODEL_CHAIN) {
+    const outcome = await attemptModel(model, system, prompt, schema);
+    if ("data" in outcome) {
+      logRun({ userId, feature, status: "ok", latencyMs: Date.now() - started, model });
+      return { data: outcome.data, model };
+    }
+    failures.push(outcome.error);
+  }
+
+  logRun({
+    userId,
+    feature,
+    status: failures.some((failure) => failure.includes("schema")) ? "fallback" : "error",
+    latencyMs: Date.now() - started,
+    error: failures.join(" | ").slice(0, 200),
+    model: MODEL_CHAIN.join(" -> "),
+  });
+  return null;
+}
+
+/**
+ * One model, one deadline, one schema repair. Never throws: a failure is
+ * reported so the caller can move to the next model in the chain.
+ */
+async function attemptModel<T>(
+  model: string,
+  system: string,
+  prompt: string,
+  schema: z.ZodType<T>,
+): Promise<{ data: T } | { error: string }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 22_000);
+  const timeout = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
 
   try {
-    const raw = await chat(system, prompt, true, controller.signal);
+    const raw = await chat(model, system, prompt, true, controller.signal);
     const parsed = schema.safeParse(extractJson(raw));
-    if (parsed.success) {
-      logRun({ userId, feature, status: "ok", latencyMs: Date.now() - started });
-      return { data: parsed.data, model: MODEL };
-    }
+    if (parsed.success) return { data: parsed.data };
 
     // One repair attempt with the validation error as feedback.
     const repair = await chat(
+      model,
       system,
       `${prompt}\n\nYour previous reply failed validation: ${parsed.error.issues
         .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
@@ -161,21 +220,12 @@ export async function generateJSON<T>(
       controller.signal,
     );
     const repaired = schema.safeParse(extractJson(repair));
-    if (repaired.success) {
-      logRun({ userId, feature, status: "ok", latencyMs: Date.now() - started });
-      return { data: repaired.data, model: MODEL };
-    }
-    logRun({ userId, feature, status: "fallback", latencyMs: Date.now() - started, error: "schema validation failed twice" });
-    return null;
+    if (repaired.success) return { data: repaired.data };
+
+    return { error: `${model}: schema validation failed twice` };
   } catch (error) {
-    logRun({
-      userId,
-      feature,
-      status: "error",
-      latencyMs: Date.now() - started,
-      error: error instanceof Error ? error.message.slice(0, 200) : "unknown error",
-    });
-    return null;
+    const detail = error instanceof Error ? error.message.slice(0, 140) : "unknown error";
+    return { error: `${model}: ${detail}` };
   } finally {
     clearTimeout(timeout);
   }
