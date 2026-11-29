@@ -577,6 +577,17 @@ p {
   font-weight: 600;
 }
 
+/* The sheet sits over the bottom bar, so it carries its own close control. */
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
 .sheet-item:hover {
   background: rgba(255, 255, 255, 0.06);
 }

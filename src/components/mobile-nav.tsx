@@ -49,7 +49,7 @@ export function MobileNav({ active }: { active?: string }) {
           aria-controls="more-sections"
           onClick={() => setOpen((value) => !value)}
         >
-          {open ? "Close" : "More"}
+          More
         </button>
       </nav>
 
@@ -62,6 +62,12 @@ export function MobileNav({ active }: { active?: string }) {
             aria-label="More sections"
             onClick={(event) => event.stopPropagation()}
           >
+            <div className="sheet-head">
+              <span className="tiny mono">More sections</span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </div>
             {EXTRA.map((item) => (
               <Link key={item.href} href={item.href} className="sheet-item" onClick={() => setOpen(false)}>
                 {item.label}
