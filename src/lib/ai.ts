@@ -297,9 +297,9 @@ export async function explainGap(userId: string, gap: GapAnalysis): Promise<GapN
     (item) =>
       `${item.name} | current ${levelWord(item.effective_level)} | target ${levelWord(item.required_level)} | importance ${item.importance}/5 | core ${item.is_core}`,
   );
-  const resources = gap.gaps
+  const resources = (await Promise.all(gap.gaps
     .slice(0, 4)
-    .flatMap(async (item) => (await resourcesForSkill(item.skill_id)).map((res) => `${item.name}: ${res.title} (${res.provider})`));
+    .flatMap(async (item) => (await resourcesForSkill(item.skill_id)).map((res) => `${item.name}: ${res.title} (${res.provider})`))));
 
   const result = await generateJSON(
     "gap_narrative",

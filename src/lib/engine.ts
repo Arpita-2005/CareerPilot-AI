@@ -337,7 +337,7 @@ export async function rankRoles(userId: string): Promise<RoleFit[]> {
   const requirements = await roleSkillMap();
   const roles = await all<RoleRow>("SELECT * FROM career_roles ORDER BY title");
 
-  const fits = roles.map(async (role) => {
+  const fits = (await Promise.all(roles.map(async (role) => {
     const roleInterests = role.interests.split(",").map((s) => s.trim()).filter(Boolean);
     const matched = roleInterests.filter((tag) => interestWeights.has(tag));
     const interestScore =
@@ -349,11 +349,11 @@ export async function rankRoles(userId: string): Promise<RoleFit[]> {
     const coverage = coverageFor(reqs, levels);
     const { readiness } = await readinessFor(userId, role.id);
 
-    const coreGaps = reqs
+    const coreGaps = (await Promise.all(reqs
       .filter((req) => req.is_core === 1 && (levels.get(req.skill_id)?.effective_level ?? 0) < req.required_level)
       .sort((a, b) => b.importance - a.importance)
       .slice(0, 3)
-      .map(async (req) => await nameOfSkill(req.skill_id));
+      .map(async (req) => await nameOfSkill(req.skill_id))));
 
     const have = reqs.filter((req) => (levels.get(req.skill_id)?.effective_level ?? 0) >= req.required_level * 0.8).length;
 
@@ -382,7 +382,7 @@ export async function rankRoles(userId: string): Promise<RoleFit[]> {
       skillsHave: have,
       skillsTotal: reqs.length,
     };
-  });
+  })));
 
   return fits.sort((a, b) => b.fit - a.fit);
 }
@@ -426,7 +426,7 @@ export async function buildGap(userId: string, roleId: string): Promise<GapAnaly
   const levels = await getSkillLevels(userId);
   const reqs = (await roleSkillMap()).get(roleId) ?? [];
 
-  const items: GapItem[] = reqs.map(async (req) => {
+  const items: GapItem[] = (await Promise.all(reqs.map(async (req) => {
     const level = levels.get(req.skill_id)?.effective_level ?? 0;
     const deficit = Math.max(0, req.required_level - level);
     return {
@@ -439,7 +439,7 @@ export async function buildGap(userId: string, roleId: string): Promise<GapAnaly
       is_core: req.is_core === 1,
       priority: Math.round(req.importance * deficit * 10) / 10,
     };
-  });
+  })));
 
   const existing = items
     .filter((item) => item.effective_level >= item.required_level * 0.8)
@@ -587,7 +587,7 @@ async function prereqDepth(skillId: string, seen = new Set<string>()): Promise<n
   seen.add(skillId);
   const prereqs = await all<{ prereq_id: string }>("SELECT prereq_id FROM skill_prereqs WHERE skill_id = ?", [skillId]);
   if (prereqs.length === 0) return 0;
-  return 1 + Math.max(...prereqs.map(async (p) => await prereqDepth(p.prereq_id, seen)));
+  return 1 + Math.max(...(await Promise.all(prereqs.map(async (p) => await prereqDepth(p.prereq_id, seen)))));
 }
 
 /**
@@ -596,8 +596,8 @@ async function prereqDepth(skillId: string, seen = new Set<string>()): Promise<n
  * availability (weekly_hours x timeline_weeks), so the plan is achievable.
  */
 export async function planRoadmap(gap: GapAnalysis, weeklyHours: number, timelineWeeks: number): Promise<PlannedPhase[]> {
-  const ordered = [...gap.gaps]
-    .map(async (item) => ({ ...item, depth: await prereqDepth(item.skill_id) }))
+  const ordered = (await Promise.all([...gap.gaps]
+    .map(async (item) => ({ ...item, depth: await prereqDepth(item.skill_id) }))))
     .sort((a, b) => a.depth - b.depth || b.priority - a.priority);
 
   const phaseCount = Math.max(3, Math.min(5, Math.round(timelineWeeks / 3)));
@@ -867,7 +867,7 @@ export async function getRoadmap(userId: string, roadmapId?: string): Promise<Ro
     [roadmap.id],
   );
 
-  const phases = phaseRows.map(async (phase) => {
+  const phases = (await Promise.all(phaseRows.map(async (phase) => {
     const tasks = await all<{
       id: string;
       title: string;
@@ -884,7 +884,7 @@ export async function getRoadmap(userId: string, roadmapId?: string): Promise<Ro
     );
     const milestone = milestones.find((m) => m.phase_id === phase.id) ?? null;
     return { ...phase, tasks, milestone };
-  });
+  })));
 
   const allTasks = phases.flatMap((p) => p.tasks);
   return {
@@ -1165,7 +1165,7 @@ export async function assessmentSkills(userId: string, roleId: string, limit = 6
     .map((item) => item.skill_id);
 
   const unique = [...new Set(candidates)];
-  return unique
+  return (await Promise.all(unique
     .map(async (skillId) => {
       const items = await all<{ id: string; prompt: string; options: string; answer_index: number; explanation: string; difficulty: number }>(
         "SELECT id, prompt, options, answer_index, explanation, difficulty FROM assessment_items WHERE skill_id = ? ORDER BY difficulty",
@@ -1179,7 +1179,7 @@ export async function assessmentSkills(userId: string, roleId: string, limit = 6
         self_rating: row?.self_rating ?? 0,
         items: items.map((item) => ({ ...item, options: parseJson<string[]>(item.options, []) })),
       };
-    })
+    })))
     .filter((entry) => entry.items.length > 0);
 }
 
@@ -1234,8 +1234,8 @@ export async function interviewQuestions(userId: string, roleId: string, limit =
     "SELECT id, prompt, type, rubric, level, skill_id FROM interview_questions WHERE role_id = ?",
     [roleId],
   );
-  return rows
-    .map(async (row) => ({ ...row, skill: await nameOfSkill(row.skill_id), targets_gap: gapIds.includes(row.skill_id) }))
+  return (await Promise.all(rows
+    .map(async (row) => ({ ...row, skill: await nameOfSkill(row.skill_id), targets_gap: gapIds.includes(row.skill_id) }))))
     .sort((a, b) => Number(b.targets_gap) - Number(a.targets_gap) || a.level - b.level)
     .slice(0, limit);
 }
@@ -1259,9 +1259,9 @@ export async function publicPassport(slug: string) {
     readiness,
     skills: levels,
     roadmap: roadmap ? { totals: roadmap.totals, role: roadmap.role } : undefined,
-    projects: projects.map(async (p) => ({
+    projects: (await Promise.all(projects.map(async (p) => ({
       title: (await one<{ title: string }>("SELECT title FROM projects WHERE id = ?", [p.project_id]))?.title ?? p.project_id,
       status: p.status,
-    })),
+    })))),
   };
 }

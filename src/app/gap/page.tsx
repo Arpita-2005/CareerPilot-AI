@@ -113,7 +113,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
           Priority 1 blocks the most other skills. Required level comes from the role definition.
         </p>
         <div className="stack">
-          {gap.gaps.map(async (item) => {
+          {(await Promise.all(gap.gaps.map(async (item) => {
             const resources = await resourcesForSkill(item.skill_id);
             return (
               <div key={item.skill_id} className="card card-flat" style={{ padding: 16 }}>
@@ -154,7 +154,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                 </div>
               </div>
             );
-          })}
+          })))}
           {gap.gaps.length === 0 ? (
             <p className="small" style={{ margin: 0, color: "var(--good)" }}>
               No gaps found — every requirement for this role is already met at the required level.
