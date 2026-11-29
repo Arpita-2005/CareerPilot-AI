@@ -425,3 +425,58 @@ export async function togglePassportAction(): Promise<void> {
   revalidatePath(`/passport/${slug}`);
 }
 
+
+
+/* ------------------------------------------- AI explanations for matches */
+
+/**
+ * Explains the careers, projects or roadmap activities the engine already chose.
+ * Ranking and scoring never move here — only the narrative does.
+ */
+export async function explainMatchesAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const raw = text(formData, "kind");
+  const kind: "role" | "project" | "task" = raw === "project" ? "project" : raw === "task" ? "task" : "role";
+  const profile = getProfile(user.id);
+  const roleId = text(formData, "roleId") || profile?.target_role_id || "";
+
+  let items: Array<{ id: string; title: string; detail: string }> = [];
+  let back = "/explore";
+
+  if (kind === "role") {
+    items = rankRoles(user.id)
+      .slice(0, 4)
+      .map((role) => ({
+        id: role.id,
+        title: role.title,
+        detail: `readiness ${role.readiness}/100, coverage ${role.coverage}%, ${role.skillsHave}/${role.skillsTotal} required skills met, interest matches ${role.matchedInterests.join(", ") || "none"}, blocking gaps ${role.coreGaps.slice(0, 3).join(", ") || "none"}`,
+      }));
+    back = "/explore";
+  } else if (kind === "project") {
+    if (!roleId) redirect("/explore");
+    items = matchProjects(user.id, roleId, 3).map((project) => ({
+      id: project.id,
+      title: project.title,
+      detail: `closes ${project.closes.join(", ") || "no tracked gap"}, level ${project.level}/3, ${project.est_hours} hours, brief: ${project.brief}`,
+    }));
+    back = "/projects";
+  } else {
+    const roadmap = getRoadmap(user.id);
+    if (!roadmap) redirect("/roadmap");
+    items = roadmap.phases
+      .flatMap((phase) => phase.tasks)
+      .filter((task) => task.status !== "done")
+      .slice(0, 6)
+      .map((task) => ({
+        id: task.id,
+        title: task.title,
+        detail: `${task.description} (${task.est_hours}h, resource: ${task.resource_title})`,
+      }));
+    back = "/roadmap";
+  }
+
+  const result = await explainMatches(user.id, kind, items);
+  saveNotes(user.id, kind, result);
+  revalidatePath(back);
+  redirect(back);
+}

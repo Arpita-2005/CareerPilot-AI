@@ -452,3 +452,115 @@ export function aiUsageSummary(userId: string) {
     [userId],
   );
 }
+
+
+/* -------------------------------------------- match & activity explanations */
+
+const notesSchema = z.object({
+  notes: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        why: z.string().min(20).max(420),
+        proof: z.string().min(10).max(280),
+      }),
+    )
+    .min(1)
+    .max(8),
+});
+
+export type AiNote = { why: string; proof: string };
+export type StoredNote = AiNote & { generated_by: string; model: string };
+export type NotesResult = { notes: Record<string, AiNote>; generated_by: "ai" | "rules"; model: string };
+
+type NoteItem = { id: string; title: string; detail: string };
+
+const NOTE_FRAMING: Record<"role" | "project" | "task", { feature: string; label: string; ask: string }> = {
+  role: {
+    feature: "explain_roles",
+    label: "career matches",
+    ask: "For each career, explain why it fits this student's interests, current skills and goal, and name the strongest evidence they already have for it.",
+  },
+  project: {
+    feature: "explain_projects",
+    label: "project matches",
+    ask: "For each project, explain why it closes this student's specific gaps and what portfolio proof it produces.",
+  },
+  task: {
+    feature: "explain_activities",
+    label: "learning activities",
+    ask: "For each activity, explain why it is the right next step for this student and how they will know they have done it well.",
+  },
+};
+
+/**
+ * Explains items the deterministic engine already selected.
+ *
+ * Ranking stays in the rules engine so results are reproducible; the model is
+ * only allowed to justify the given ids, and any id it invents is discarded.
+ * Without a provider key this returns an empty set and the engine's own
+ * rationale stays on screen, so nothing is ever fabricated.
+ */
+export async function explainMatches(
+  userId: string,
+  kind: "role" | "project" | "task",
+  items: NoteItem[],
+): Promise<NotesResult> {
+  const empty: NotesResult = { notes: {}, generated_by: "rules", model: "" };
+  if (!isAIEnabled() || items.length === 0) return empty;
+
+  const profile = getProfile(userId);
+  const interests = getInterests(userId);
+  const framing = NOTE_FRAMING[kind];
+
+  const result = await generateJSON(
+    framing.feature,
+    notesSchema,
+    `You are CareerPilot AI, a career mentor for technology students in India.
+You explain ${framing.label} that a deterministic scoring engine has already selected. Never invent items, skills, scores or resources; only use the ids given.
+Never claim the student has a skill that is not listed as held. Address the student as "you". Be specific and concrete, no hype.
+${framing.ask}
+Return JSON: {"notes": [{"id": string, "why": string, "proof": string}]} with exactly one entry per item.`,
+    `Student: ${profile?.degree ?? "student"} year ${profile?.year_of_study ?? "?"}, goal status ${profile?.goal_status ?? "unsure"}.
+Interests: ${interests.map((row) => prettyInterest(row.interest)).join(", ") || "not specified"}.
+Items (id | title | computed detail):
+${items.map((item) => `${item.id} | ${item.title} | ${item.detail}`).join("\n")}`,
+    userId,
+  );
+
+  if (!result) return empty;
+
+  const allowed = new Set(items.map((item) => item.id));
+  const notes: Record<string, AiNote> = {};
+  for (const note of result.data.notes) {
+    if (allowed.has(note.id) && !notes[note.id]) {
+      notes[note.id] = { why: note.why.trim(), proof: note.proof.trim() };
+    }
+  }
+  if (Object.keys(notes).length === 0) return empty;
+  return { notes, generated_by: "ai", model: result.model };
+}
+
+export function saveNotes(userId: string, kind: string, result: NotesResult): void {
+  tx(() => {
+    run("DELETE FROM ai_notes WHERE user_id = ? AND kind = ?", [userId, kind]);
+    for (const [refId, note] of Object.entries(result.notes)) {
+      run(
+        "INSERT INTO ai_notes (id, user_id, kind, ref_id, why, proof, generated_by, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [uid("note"), userId, kind, refId, note.why, note.proof, result.generated_by, result.model, nowIso()],
+      );
+    }
+  });
+}
+
+export function getNotes(userId: string, kind: string): Record<string, StoredNote> {
+  const rows = all<{ ref_id: string; why: string; proof: string; generated_by: string; model: string }>(
+    "SELECT ref_id, why, proof, generated_by, model FROM ai_notes WHERE user_id = ? AND kind = ?",
+    [userId, kind],
+  );
+  const out: Record<string, StoredNote> = {};
+  for (const row of rows) {
+    out[row.ref_id] = { why: row.why, proof: row.proof, generated_by: row.generated_by, model: row.model };
+  }
+  return out;
+}
