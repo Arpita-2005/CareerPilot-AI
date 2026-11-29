@@ -1,2 +1,163 @@
-# CareerPilot-AI
-An AI-powered personalised career development platform that helps students discover career paths, assess skills, identify skill gaps, generate adaptive learning roadmaps, and prepare for industry opportunities.
+# CareerPilot AI
+
+**An AI career-development platform that turns a student profile into a sequenced, adaptive plan — and proves progress.**
+
+CareerPilot connects the full loop the problem statement asks for:
+
+```
+Profile → Career Discovery → Skill Assessment → Gap Analysis
+        → Personalised Roadmap → Project Recommendations → Progress → Career Readiness
+```
+
+Every number in the product is computed from a curated career taxonomy first, then explained by an LLM. Nothing is invented on the fly, and the app never pretends to be AI-powered when it is running without a key — it labels itself.
+
+---
+
+## 1. Why this is not "just another chatbot"
+
+The differentiator is that **the deterministic engine owns the facts** and the LLM owns the *language and judgement*:
+
+| Layer | Responsibility | Runs without an API key? |
+| --- | --- | --- |
+| Career taxonomy (seeded) | 53 skills, prerequisite graph, 10 roles, 20 projects, curated free resources, assessment + interview banks | Yes — this is reference data |
+| Deterministic engine | Role fit ranking, readiness score, gap priority, prerequisite-ordered roadmap, project matching, progress metrics, re-plan diff | Yes |
+| AI layer | Gap narrative, roadmap rationale, grounded coach answers, rubric-scored interview feedback | Degrades to a rules-based path, clearly labelled |
+
+That separation is what makes the demo reliable on stage: the product still works if the network or the model provider fails, and the UI says which mode it is in.
+
+---
+
+## 2. The student workflow (what the judges see)
+
+1. **Onboarding** — degree, year, weekly availability, 12-week horizon, interests, and honest self-ratings.
+2. **Career discovery** — every role ranked by fit, with *reasons*: matched interests, coverage of required skills, readiness. Select a target.
+3. **Skill assessment** — scored questions per required skill; results blend with self-ratings (assessed evidence outweighs self-report).
+4. **Gap analysis** — readiness score, prioritised gaps ordered by prerequisite depth then importance, the single blocking skill, and a next step with a free resource.
+5. **Roadmap** — phases sized to the student's real weekly hours and timeline, tasks ordered by prerequisites, each with an estimated hour cost and a curated resource link.
+6. **Projects** — recommendations chosen to *close specific gaps*, with deliverables, a self-review rubric and a portfolio blurb.
+7. **Progress tracking** — task completion, milestones, hours invested, and readiness movement over time.
+8. **Career passport** — a public, shareable page summarising verified skills, readiness and shipped projects.
+
+**Adaptive re-planning:** change availability or timeline, hit "Re-plan", and the app recomputes the roadmap and shows a **diff** — tasks added, removed, moved, and how phase dates shifted. This is the feature that makes it a living plan rather than a static PDF.
+
+---
+
+## 3. Requirement coverage
+
+| Requirement from the brief | Where it lives |
+| --- | --- |
+| Student profile | `/onboarding` → `profiles`, `profile_interests`, `profile_skills` |
+| Career discovery | `/explore` → `rankRoles()` (interest + coverage + readiness scoring) |
+| Skill assessment | `/assessment` → scored items in `assessment_items`, results in `attempts` |
+| Skill gap analysis | `/gap` → `buildGap()`, stored in `gap_analyses` |
+| Personalised roadmap | `/roadmap` → `planRoadmap()` with prerequisite ordering and hour budgets |
+| Practical projects | `/projects` → `matchProjects()` ranked by gap coverage |
+| Progress tracking | `/dashboard` → `progressStats()`, `progress_events`, milestones |
+| AI capabilities | `src/lib/ai.ts`: structured JSON generation with zod validation, grounded coach, rubric scoring |
+| Security | scrypt password hashing, HttpOnly session cookies, parameterised SQL, per-user scoping on every query, server actions only |
+
+---
+
+## 4. Architecture
+
+- **Frontend/Backend:** Next.js 16 (App Router, React 19, Server Components + Server Actions), TypeScript, Tailwind CSS v4.
+- **Database:** SQLite via `better-sqlite3` — single file, zero external services, WAL mode, foreign keys on. Schema and taxonomy are created and seeded on first boot, so a fresh clone runs immediately.
+- **Auth:** email + password (scrypt), server-side sessions in SQLite, HttpOnly + SameSite cookie. A one-click demo account is provided for judging.
+- **AI:** any OpenAI-compatible chat endpoint. Provider, model and base URL are configuration, not code.
+- **Deployment:** multi-stage Alpine image, non-root user, Next.js standalone output.
+
+### Data model (main tables)
+
+`users`, `sessions`, `profiles`, `profile_interests`, `skills`, `skill_prereqs`, `profile_skills`, `career_roles`, `role_skills`, `assessment_items`, `attempts`, `gap_analyses`, `roadmaps`, `phases`, `tasks`, `milestones`, `roadmap_revisions`, `projects`, `project_recs`, `resources`, `progress_events`, `coach_messages`, `interview_questions`, `interview_practice`, `ai_runs`.
+
+### Scoring (transparent, not magic)
+
+- **Effective skill level** = assessed level weighted 0.6 + self-rating 0.4 (evidence from completed work can lift it), so a student cannot flatter themselves into a false readiness score.
+- **Readiness** = `100 × (0.8 × importance-weighted skill coverage + 0.2 × proof of work)`.
+- **Gap priority** = prerequisite depth first (you cannot learn React before JavaScript), then role importance, then size of the shortfall.
+- **Project match** = coverage of current gaps, weighted by how central those gaps are to the target role.
+
+---
+
+## 5. AI integration and honest disclosure
+
+Set these in **Settings → Environment variables** (or `.env.local`):
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `LLM_API_KEY` | For live AI | Key for any OpenAI-compatible provider |
+| `LLM_MODEL` | For live AI | e.g. a Llama/Qwen/Gemini model id offered by that provider |
+| `LLM_BASE_URL` | Optional | Defaults to the standard OpenAI-compatible endpoint |
+| `DATA_DIR` | Optional | Where the SQLite file lives (default `.data`) |
+
+Free options that work without a paid plan: Groq, Google AI Studio, OpenRouter free models, or a local Ollama instance.
+
+**What is AI-generated vs deterministic** is visible in the UI: every AI block carries a badge naming its provider and model, or says *deterministic engine* when the fallback path produced it. All AI output is validated with zod and repaired once before falling back, so malformed JSON cannot break a page. Each call is logged to `ai_runs` with feature, status, latency and model — so claims about AI usage are auditable.
+
+The coach is **grounded**: it receives only the student's own profile, gap, roadmap and the curated resource catalogue. It cannot invent resources, and its answers cite the readiness score and next task they are based on.
+
+---
+
+## 6. Run it
+
+```bash
+npm install          # compiles better-sqlite3 (needs python3 + a C++ toolchain)
+npm run dev          # http://localhost:3000
+```
+
+Production:
+
+```bash
+npm run build && npm start
+```
+
+Typecheck: `npm run typecheck`
+
+### Demo account
+
+- Email: `demo@careerpilot.ai`
+- Password: `demo1234`
+
+The demo student is seeded with a profile, self-ratings, assessment results, a gap analysis, a roadmap and project picks — so the whole journey is populated for a live demo. New signups start empty and walk the full flow.
+
+---
+
+## 7. Suggested 3-minute demo script
+
+1. **Landing** — state the problem, show the loop, note the AI/engine split badge.
+2. **Onboarding (new account)** — 30 seconds: pick *Data Analyst*, 8 h/week, 12 weeks.
+3. **Discovery** — show the ranked roles and the *reasons* behind rank #1.
+4. **Assessment** — answer two questions; show self-rating vs assessed evidence.
+5. **Gap analysis** — readiness score, the single blocking skill, the prioritised list.
+6. **Roadmap** — show phases sized to 8 h/week, prerequisite ordering, real resource links.
+7. **Re-plan** — drop availability to 4 h/week, re-plan, show the diff (tasks moved, weeks shifted).
+8. **Projects** — a project that closes the top gap, with deliverables and rubric.
+9. **Dashboard** — complete a task, readiness and hours move; open the public passport.
+10. **Coach** — ask "What should I do next?" and point at the citations.
+
+---
+
+## 8. Limitations (stated honestly)
+
+- **SQLite is single-file.** It is ideal for a hackathon/demo deployment; a production multi-instance deployment should move to Postgres.
+- **Data resets on redeploy** on hosting plans without a persistent disk.
+- **The taxonomy is curated, not scraped.** 10 roles and 20 projects keep recommendations high-quality and verifiable; expanding it is data work, not new code.
+- **Live AI requires a key.** Without one the app is fully functional but runs the deterministic path, labelled as such.
+- **Interview scoring is rubric-based LLM judgement**, useful for practice, not a hiring decision.
+- Salaries and demand are indicative bands, not live market data.
+
+---
+
+## 9. Project structure
+
+```
+src/app/            routes: landing, login, onboarding, explore, assessment, gap,
+                    roadmap, projects, dashboard, coach, interview, passport/[slug]
+src/components/     shared UI shell and presentational components
+src/lib/db.ts       schema, connection, query helpers
+src/lib/seed.ts     career taxonomy + demo student
+src/lib/engine.ts   deterministic scoring, planning, matching, diffing
+src/lib/ai.ts       provider-agnostic AI with validation and fallback
+src/lib/actions.ts  server actions (all mutations)
+src/lib/auth.ts     sessions, password hashing
+```
