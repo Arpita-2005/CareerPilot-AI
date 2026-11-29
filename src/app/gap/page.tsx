@@ -122,7 +122,16 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                         <Badge tone={impact === "High" ? "bad" : impact === "Medium" ? "warn" : ""}>{impact} impact</Badge>
                       </span>
                       {item.is_core ? <Badge>core</Badge> : null}
-                      {learned ? <Badge tone="warn">Learned — verify with a quick quiz</Badge> : null}
+                      {learned ? (
+                        <Link
+                          href={`/assessment/${item.skill_id}?mode=verify`}
+                          className="badge badge-warn"
+                          style={{ textDecoration: "none" }}
+                          title="Take a 3-question check to prove this skill and update your readiness score."
+                        >
+                          Verify with a quick quiz →
+                        </Link>
+                      ) : null}
                     </div>
                     <div className="tiny muted">
                       {item.category} · importance {item.importance}/5 · you are at {levelWord(item.effective_level)}, role needs{" "}
