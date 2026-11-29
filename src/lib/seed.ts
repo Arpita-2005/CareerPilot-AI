@@ -1,5 +1,6 @@
 import { one, run, tx, uid, nowIso } from "./db";
 import { hashPassword } from "./password";
+import { ROLE_PROJECTS } from "./project-catalog";
 
 /**
  * Curated reference data for CareerPilot AI.
@@ -10,7 +11,7 @@ import { hashPassword } from "./password";
  * assessment / interview banks. Generated advice never invents a skill, role,
  * project or link outside these rows.
  */
-const SEED_VERSION = "2026-11-29.1";
+const SEED_VERSION = "2026-11-29.2";
 
 type SkillSeed = [id: string, name: string, category: string, description: string];
 
@@ -367,6 +368,10 @@ type ProjectSeed = {
   rubric: string[];
   hours: number;
   blurb: string;
+  role?: string;
+  checklist?: string[];
+  judging?: string;
+  fallback?: string;
 };
 
 const PROJECTS: ProjectSeed[] = [
@@ -591,6 +596,9 @@ const PROJECTS: ProjectSeed[] = [
     blurb: "A genuinely useful tool that doubles as your own interview prep.",
   },
 ];
+
+/** Legacy generic briefs stay as a fallback; role-specific projects come first. */
+const ALL_PROJECTS: ProjectSeed[] = [...PROJECTS, ...ROLE_PROJECTS];
 
 type ResourceSeed = { title: string; provider: string; url: string; type: string; skill: string; level: number };
 
@@ -1116,9 +1124,9 @@ async function insertTaxonomy(): Promise<void> {
       );
     }
   }
-  for (const project of PROJECTS) {
+  for (const project of ALL_PROJECTS) {
     await run(
-      "INSERT INTO projects (id, title, brief, level, skills, deliverables, rubric, est_hours, portfolio_blurb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, brief = excluded.brief, level = excluded.level, skills = excluded.skills, deliverables = excluded.deliverables, rubric = excluded.rubric, est_hours = excluded.est_hours, portfolio_blurb = excluded.portfolio_blurb",
+      "INSERT INTO projects (id, title, brief, level, skills, deliverables, rubric, est_hours, portfolio_blurb, role_id, checklist, judging, fallback) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, brief = excluded.brief, level = excluded.level, skills = excluded.skills, deliverables = excluded.deliverables, rubric = excluded.rubric, est_hours = excluded.est_hours, portfolio_blurb = excluded.portfolio_blurb, role_id = excluded.role_id, checklist = excluded.checklist, judging = excluded.judging, fallback = excluded.fallback",
       [
         project.id,
         project.title,
@@ -1129,6 +1137,10 @@ async function insertTaxonomy(): Promise<void> {
         JSON.stringify(project.rubric),
         project.hours,
         project.blurb,
+        project.role ?? "",
+        JSON.stringify(project.checklist ?? []),
+        project.judging ?? "",
+        project.fallback ?? "",
       ],
     );
   }

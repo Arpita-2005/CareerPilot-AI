@@ -281,18 +281,17 @@ function proficiencyScore(requirements: RoleSkillRow[], levels: Map<string, Skil
 async function evidenceScore(userId: string, requirements: RoleSkillRow[]): Promise<number> {
   const wanted = new Set(requirements.map((req) => req.skill_id));
   if (wanted.size === 0) return 0;
+  // Only shipped work with a public link is evidence. "Plan it" and "Building"
+  // are intentions, and skills is stored as JSON, not a comma list.
   const built = await all<{ skills: string }>(
     `SELECT p.skills AS skills
        FROM project_recs r JOIN projects p ON p.id = r.project_id
-      WHERE r.user_id = ? AND r.status = 'built'`,
+      WHERE r.user_id = ? AND r.status = 'built'
+        AND COALESCE(r.evidence_url, '') <> ''`,
     [userId],
   );
   const covering = built.filter((row) =>
-    row.skills
-      .split(",")
-      .map((skill) => skill.trim())
-      .filter(Boolean)
-      .some((skill) => wanted.has(skill)),
+    parseJson<string[]>(row.skills, []).some((skill) => wanted.has(skill)),
   ).length;
   return Math.min(1, covering / 3);
 }
