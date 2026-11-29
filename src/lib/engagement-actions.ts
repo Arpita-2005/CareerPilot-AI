@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { nowIso, one, run, uid } from "./db";
 import { requireUser } from "./session";
 import { getProfile, getRoadmap, latestGap } from "./engine";
@@ -41,7 +42,7 @@ export async function weeklyCheckinAction(formData: FormData): Promise<void> {
   const gap = await latestGap(user.id);
   const remainingTasks = before ? Math.max(0, before.totals.tasks - before.totals.done) : 0;
 
-  const narrative = await explainCheckin(user.id, {
+  const ctx = {
     roleTitle: gap?.role.title ?? before?.role.title ?? "your target role",
     readiness: gap?.readiness ?? 0,
     hoursBefore: before?.weekly_hours ?? hoursNext,
@@ -53,22 +54,53 @@ export async function weeklyCheckinAction(formData: FormData): Promise<void> {
     changed: before
       ? [`${remainingTasks} unfinished tasks re-sequenced around ${hoursNext} hours a week`]
       : [],
-  });
+  };
+
+  // Write the check-in straight away with a deterministic summary so the student
+  // never waits on the model; the AI wording is upgraded after the response.
+  const checkinId = uid("ck");
+  const hoursMoved = ctx.hoursAfter - ctx.hoursBefore;
+  const rulesSummary = [
+    hoursMoved === 0
+      ? `Your plan keeps ${hoursNext} hours a week, and the ${remainingTasks} unfinished tasks were re-sequenced around that.`
+      : hoursMoved < 0
+        ? `Your plan now runs on ${hoursNext} hours a week instead of ${ctx.hoursBefore}, so the ${remainingTasks} unfinished tasks are spread over more weeks.`
+        : `Your plan now runs on ${hoursNext} hours a week instead of ${ctx.hoursBefore}, so the ${remainingTasks} unfinished tasks move earlier and finish sooner.`,
+    blocked ? `You flagged \u201c${blocked.slice(0, 120)}\u201d as a blocker, so the next phase starts lighter.` : "",
+    "Nothing you already finished was removed.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   await run(
     "INSERT INTO checkins (id, user_id, week_of, finished, blocked, hours_next, summary, generated_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
-      uid("ck"),
+      checkinId,
       user.id,
       new Date().toISOString().slice(0, 10),
       finished,
       blocked,
       hoursNext,
-      narrative.summary,
-      narrative.generated_by,
+      rulesSummary,
+      "rules",
       nowIso(),
     ],
   );
+
+  after(async () => {
+    try {
+      const narrative = await explainCheckin(user.id, ctx);
+      if (narrative.generated_by === "ai" && narrative.summary) {
+        await run("UPDATE checkins SET summary = ?, generated_by = ? WHERE id = ?", [
+          narrative.summary,
+          narrative.generated_by,
+          checkinId,
+        ]);
+      }
+    } catch {
+      // The deterministic summary above is already stored.
+    }
+  });
 
   await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     uid("ev"),
