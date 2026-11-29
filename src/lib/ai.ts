@@ -22,7 +22,23 @@ import {
  * the caller keeps the deterministic engine output and labels it honestly.
  */
 
-const BASE_URL = (process.env.LLM_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
+const EXPLICIT_BASE_URL = process.env.LLM_BASE_URL?.trim();
+
+/**
+ * Google AI Studio (Gemini) exposes an OpenAI-compatible endpoint. When an
+ * operator supplies a Gemini model but no explicit base URL, route there
+ * instead of posting their Google key to the Groq default host.
+ */
+function resolveBaseUrl(): string {
+  if (EXPLICIT_BASE_URL) return EXPLICIT_BASE_URL.replace(/\/+$/, "");
+  const model = (process.env.LLM_MODEL || "").toLowerCase();
+  if (model.startsWith("gemini")) {
+    return "https://generativelanguage.googleapis.com/v1beta/openai";
+  }
+  return "https://api.groq.com/openai/v1";
+}
+
+const BASE_URL = resolveBaseUrl();
 const MODEL = process.env.LLM_MODEL || "llama-3.3-70b-versatile";
 const API_KEY = process.env.LLM_API_KEY || "";
 
