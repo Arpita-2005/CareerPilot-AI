@@ -11,6 +11,7 @@ import {
   buildGap,
   getProfile,
   latestGap,
+  rankRoles,
   matchProjects,
   planRoadmap,
   saveGap,
@@ -24,7 +25,7 @@ import {
   recordAttempt,
   interviewQuestions,
 } from "./engine";
-import { coachAnswer, explainGap, explainRoadmap, scoreInterviewAnswer } from "./ai";
+import { coachAnswer, explainGap, explainMatches, explainRoadmap, saveNotes, scoreInterviewAnswer } from "./ai";
 
 function text(formData: FormData, key: string, fallback = ""): string {
   const value = formData.get(key);

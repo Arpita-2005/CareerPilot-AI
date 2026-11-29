@@ -273,6 +273,18 @@ CREATE TABLE IF NOT EXISTS ai_runs (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS ai_notes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  ref_id TEXT NOT NULL,
+  why TEXT NOT NULL DEFAULT '',
+  proof TEXT NOT NULL DEFAULT '',
+  generated_by TEXT NOT NULL DEFAULT 'rules',
+  model TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_profile_skills_user ON profile_skills(user_id);
 CREATE INDEX IF NOT EXISTS idx_role_skills_role ON role_skills(role_id);
 CREATE INDEX IF NOT EXISTS idx_assessment_skill ON assessment_items(skill_id);

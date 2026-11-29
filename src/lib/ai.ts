@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { all, one, run, uid, nowIso } from "./db";
+import { all, one, run, tx, uid, nowIso } from "./db";
 import {
   buildGap,
   getInterests,
