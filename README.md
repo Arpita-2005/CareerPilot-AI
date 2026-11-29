@@ -27,7 +27,7 @@ That separation is what makes the demo reliable on stage: the product still work
 
 ---
 
-## 2. The student workflow (what the judges see)
+## 2. The student workflow
 
 1. **Onboarding** — degree, year, weekly availability, 12-week horizon, interests, and honest self-ratings.
 2. **Career discovery** — every role ranked by fit, with *reasons*: matched interests, coverage of required skills, readiness. Select a target.
