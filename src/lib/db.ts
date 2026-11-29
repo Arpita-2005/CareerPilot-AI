@@ -78,7 +78,7 @@ let schemaReady: Promise<void> | undefined;
  * render cost roughly two seconds of round trips over the pooler, which made
  * pages sit on their loading shell.
  */
-const SCHEMA_VERSION = "2026-11-29.2";
+const SCHEMA_VERSION = "2026-11-29.3";
 
 /** Idempotent migration: creates every table/index the app expects. */
 export function ensureSchema(): Promise<void> {
