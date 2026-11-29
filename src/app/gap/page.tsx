@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
-import { getProfile, latestGap, levelWord, resourcesForSkill } from "@/lib/engine";
+import { getProfile, latestGap, levelWord, readinessFor, resourcesForSkill } from "@/lib/engine";
 import { analyzeGapAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
+import { ReadinessCard } from "@/components/readiness";
+import { AiActivity } from "@/components/ai-log";
+import { aiProviderLabel, aiUsageSummary } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +85,16 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
           </div>
         </div>
       </Card>
+
+      {profile?.target_role_id ? (
+        <div style={{ marginTop: 16 }}>
+          <ReadinessCard breakdown={readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
+        </div>
+      ) : null}
+
+      <div style={{ marginTop: 16 }}>
+        <AiActivity rows={aiUsageSummary(user.id)} provider={aiProviderLabel()} />
+      </div>
 
       <div className="grid-2" style={{ margin: "16px 0" }}>
         <Card>

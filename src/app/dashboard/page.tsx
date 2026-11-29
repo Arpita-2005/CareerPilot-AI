@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Kpi, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
-import { getProfile, latestGap, progressStats } from "@/lib/engine";
+import { getProfile, latestGap, progressStats, readinessFor } from "@/lib/engine";
 import { togglePassportAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
+import { ReadinessCard } from "@/components/readiness";
 
 export const dynamic = "force-dynamic";
 
@@ -137,6 +138,10 @@ export default async function DashboardPage() {
                 <Link href="/gap" className="btn btn-ghost btn-sm">Full gap analysis →</Link>
               </div>
             </Card>
+          ) : null}
+
+          {gap && profile.target_role_id ? (
+            <ReadinessCard breakdown={readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
           ) : null}
 
           <Card>
