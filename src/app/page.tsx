@@ -70,7 +70,7 @@ export default async function LandingPage() {
 
         {!user ? (
           <p className="small muted" style={{ marginTop: 14 }}>
-            One click, no sign-up — a sample student with a finished profile, roadmap and projects.
+            No sign-up needed — the sample student comes with a profile, roadmap and projects already done.
           </p>
         ) : null}
       </section>
