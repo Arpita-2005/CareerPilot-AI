@@ -197,24 +197,136 @@ export function coverageFor(requirements: RoleSkillRow[], levels: Map<string, Sk
   return weight === 0 ? 0 : earned / weight;
 }
 
-function proofScore(userId: string): number {
-  const completed = one<{ n: number }>(
+/**
+ * Readiness is deliberately NOT driven by clicking roadmap checkboxes.
+ *
+ * Task completion is reported as "plan momentum" but carries no score: ticking a
+ * box is a planning action, not evidence of ability. The number is built only
+ * from things a student can actually prove:
+ *   coverage    - requirement weight covered by current effective levels
+ *   proficiency - how much of that coverage is *demonstrated* by a scored
+ *                 assessment (self-reported levels only earn half credit)
+ *   evidence    - shipped projects that exercise the target role's own skills
+ */
+export type ReadinessPart = {
+  key: "coverage" | "proficiency" | "evidence" | "momentum";
+  label: string;
+  weight: number;
+  value: number;
+  points: number;
+  note: string;
+  scored: boolean;
+};
+
+export type ReadinessBreakdown = {
+  readiness: number;
+  coverage: number;
+  proof: number;
+  proficiency: number;
+  evidence: number;
+  momentum: number;
+  parts: ReadinessPart[];
+};
+
+function proficiencyScore(requirements: RoleSkillRow[], levels: Map<string, SkillRow>): number {
+  let weight = 0;
+  let earned = 0;
+  for (const req of requirements) {
+    weight += req.importance;
+    const row = levels.get(req.skill_id);
+    const level = row?.effective_level ?? 0;
+    const ratio = Math.min(1, level / Math.max(1, req.required_level));
+    const assessed = row?.assessed_level ?? null;
+    const demonstrated = assessed !== null && assessed > 0;
+    earned += req.importance * ratio * (demonstrated ? 1 : 0.5);
+  }
+  return weight === 0 ? 0 : earned / weight;
+}
+
+function evidenceScore(userId: string, requirements: RoleSkillRow[]): number {
+  const wanted = new Set(requirements.map((req) => req.skill_id));
+  if (wanted.size === 0) return 0;
+  const built = all<{ skills: string }>(
+    `SELECT p.skills AS skills
+       FROM project_recs r JOIN projects p ON p.id = r.project_id
+      WHERE r.user_id = ? AND r.status = 'built'`,
+    [userId],
+  );
+  const covering = built.filter((row) =>
+    row.skills
+      .split(",")
+      .map((skill) => skill.trim())
+      .filter(Boolean)
+      .some((skill) => wanted.has(skill)),
+  ).length;
+  return Math.min(1, covering / 3);
+}
+
+/** Reported to the student for motivation; intentionally excluded from readiness. */
+function momentumScore(userId: string): number {
+  const total = one<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM tasks WHERE roadmap_id IN (SELECT id FROM roadmaps WHERE user_id = ?)",
+    [userId],
+  );
+  const done = one<{ n: number }>(
     "SELECT COUNT(*) AS n FROM tasks WHERE roadmap_id IN (SELECT id FROM roadmaps WHERE user_id = ?) AND status = 'done'",
     [userId],
   );
-  const projects = one<{ n: number }>("SELECT COUNT(*) AS n FROM project_recs WHERE user_id = ? AND status = 'built'", [userId]);
-  const tasks = completed?.n ?? 0;
-  const built = projects?.n ?? 0;
-  return Math.min(1, (Math.min(tasks, 24) / 24) * 0.7 + Math.min(built, 3) * 0.1);
+  const allTasks = total?.n ?? 0;
+  if (allTasks === 0) return 0;
+  return Math.min(1, (done?.n ?? 0) / allTasks);
 }
 
-export function readinessFor(userId: string, roleId: string): { readiness: number; coverage: number; proof: number } {
+export function readinessFor(userId: string, roleId: string): ReadinessBreakdown {
   const requirements = roleSkillMap().get(roleId) ?? [];
   const levels = getSkillLevels(userId);
   const coverage = coverageFor(requirements, levels);
-  const proof = proofScore(userId);
-  const readiness = Math.round((0.8 * coverage + 0.2 * proof) * 100);
-  return { readiness, coverage, proof };
+  const proficiency = proficiencyScore(requirements, levels);
+  const evidence = evidenceScore(userId, requirements);
+  const momentum = momentumScore(userId);
+
+  const readiness = Math.round((0.55 * coverage + 0.3 * proficiency + 0.15 * evidence) * 100);
+
+  const parts: ReadinessPart[] = [
+    {
+      key: "coverage",
+      label: "Skill coverage",
+      weight: 0.55,
+      value: Math.round(coverage * 100),
+      points: Math.round(0.55 * coverage * 100),
+      note: "How much of the role's required skill weight your current levels already cover.",
+      scored: true,
+    },
+    {
+      key: "proficiency",
+      label: "Demonstrated proficiency",
+      weight: 0.3,
+      value: Math.round(proficiency * 100),
+      points: Math.round(0.3 * proficiency * 100),
+      note: "Skills you scored in an assessment count in full; self-reported levels earn half credit.",
+      scored: true,
+    },
+    {
+      key: "evidence",
+      label: "Project evidence",
+      weight: 0.15,
+      value: Math.round(evidence * 100),
+      points: Math.round(0.15 * evidence * 100),
+      note: "Shipped projects whose skills match this role — up to three count, at 5 points each.",
+      scored: true,
+    },
+    {
+      key: "momentum",
+      label: "Plan momentum",
+      weight: 0,
+      value: Math.round(momentum * 100),
+      points: 0,
+      note: "Roadmap tasks you have completed. Shown for progress, but it never raises readiness.",
+      scored: false,
+    },
+  ];
+
+  return { readiness, coverage, proof: evidence, proficiency, evidence, momentum, parts };
 }
 
 export function rankRoles(userId: string): RoleFit[] {
