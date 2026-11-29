@@ -32,7 +32,7 @@ async function main() {
 
   console.log("provider   :", aiProviderLabel());
   console.log("ai enabled :", isAIEnabled());
-  console.log("target role:", roleId, "| gap items:", gap.items.length, "| project matches:", matches.length);
+  console.log("target role:", roleId, "| gap items:", gap.gaps.length, "| project matches:", matches.length);
 
   // 1. Career coach -----------------------------------------------------------
   let started = Date.now();
