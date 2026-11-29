@@ -26,7 +26,7 @@ import {
  * Idempotent: it only fills in what is missing, and it is called on demo sign-in.
  */
 export async function ensureDemoJourney(userId: string): Promise<void> {
-  const profile = getProfile(userId);
+  const profile = await getProfile(userId);
   const roleId = profile?.target_role_id;
   if (!profile || !roleId) return;
 
@@ -36,7 +36,7 @@ export async function ensureDemoJourney(userId: string): Promise<void> {
   // databases seeded before the flag was set.
   await run("UPDATE profiles SET passport_public = 1 WHERE user_id = ? AND public_slug IS NOT NULL", [userId]);
 
-  const attemptCount = await one<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?", [userId])?.n ?? 0;
+  const attemptCount = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?", [userId]))?.n ?? 0;
   if (attemptCount === 0) {
     // Deliberately uneven scores: strong fundamentals, weak advanced topics.
     const ratios = [0.9, 0.75, 0.5, 0.85, 0.4, 0.65, 0.3, 0.8, 0.55, 0.7];
@@ -49,22 +49,22 @@ export async function ensureDemoJourney(userId: string): Promise<void> {
       const correct = Math.max(0, Math.min(total, Math.round(ratio * total)));
       return { skill_id: row.skill_id, total, correct };
     });
-    if (results.length > 0) recordAttempt(userId, results);
+    if (results.length > 0) await recordAttempt(userId, results);
   }
 
-  const gap = buildGap(userId, roleId);
-  const existingGap = latestGap(userId);
-  const gapId = existingGap?.id ?? saveGap(userId, gap);
+  const gap = await buildGap(userId, roleId);
+  const existingGap = await latestGap(userId);
+  const gapId = existingGap?.id ?? await saveGap(userId, gap);
 
-  if (!getRoadmap(userId)) {
-    const phases = planRoadmap(gap, profile.weekly_hours, profile.timeline_weeks);
-    const roadmapId = saveRoadmap(userId, roleId, gapId, profile.weekly_hours, profile.timeline_weeks, phases, {
+  if (!await getRoadmap(userId)) {
+    const phases = await planRoadmap(gap, profile.weekly_hours, profile.timeline_weeks);
+    const roadmapId = await saveRoadmap(userId, roleId, gapId, profile.weekly_hours, profile.timeline_weeks, phases, {
       generated_by: "rules",
       model: "",
       rationale: `Seeded demo plan: ${profile.weekly_hours} hours a week over ${profile.timeline_weeks} weeks, ordered so prerequisites land before what depends on them.`,
     });
 
-    saveProjectRecommendations(userId, matchProjects(userId, roleId, 4));
+    await saveProjectRecommendations(userId, await matchProjects(userId, roleId, 4));
 
     // A couple of finished tasks make progress tracking, milestones and the
     // public passport show real movement instead of zeros.
@@ -72,6 +72,6 @@ export async function ensureDemoJourney(userId: string): Promise<void> {
       "SELECT id FROM tasks WHERE roadmap_id = ? ORDER BY idx LIMIT 3",
       [roadmapId],
     );
-    for (const task of firstTasks) toggleTask(userId, task.id);
+    for (const task of firstTasks) await toggleTask(userId, task.id);
   }
 }

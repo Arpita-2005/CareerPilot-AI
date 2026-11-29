@@ -3,8 +3,8 @@ import { getSessionUser, type SessionUser } from "./auth";
 import { ensureSeeded } from "./seed";
 
 /** Ensures schema + taxonomy exist before any page or action touches the DB. */
-export function boot(): void {
-  ensureSeeded();
+export async function boot(): void {
+  await ensureSeeded();
 }
 
 export async function requireUser(): Promise<SessionUser> {
@@ -17,5 +17,5 @@ export async function requireUser(): Promise<SessionUser> {
 /** For pages a signed-in student may also view when signed out. */
 export async function optionalUser(): Promise<SessionUser | null> {
   boot();
-  return getSessionUser();
+  return await getSessionUser();
 }

@@ -20,15 +20,15 @@ const clip = (value: string | null | undefined, limit = 260): string =>
   (value || "").replace(/\s+/g, " ").trim().slice(0, limit);
 
 async function main() {
-  ensureSeeded();
+  await ensureSeeded();
 
   const user = await one<{ id: string }>("SELECT id FROM users WHERE email = ?", [DEMO_EMAIL]);
   if (!user) throw new Error("demo user was not seeded");
 
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = profile?.target_role_id ?? "role_ml_engineer";
-  const gap = latestGap(user.id) ?? buildGap(user.id, roleId);
-  const matches = matchProjects(user.id, roleId, 3);
+  const gap = await latestGap(user.id) ?? await buildGap(user.id, roleId);
+  const matches = await matchProjects(user.id, roleId, 3);
 
   console.log("provider   :", aiProviderLabel());
   console.log("ai enabled :", isAIEnabled());
@@ -86,7 +86,7 @@ async function main() {
   }
 }
 
-await main().catch((error) => {
+(await main()).catch((error) => {
   console.error("FAILED:", error?.message ?? error);
   process.exit(1);
 });

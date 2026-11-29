@@ -28,13 +28,13 @@ const PROMPTS = [
 
 export default async function CoachPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const gap = latestGap(user.id);
-  const roadmap = getRoadmap(user.id);
-  const messages = await all<CoachMessage>(
+  const profile = await getProfile(user.id);
+  const gap = await latestGap(user.id);
+  const roadmap = await getRoadmap(user.id);
+  const messages = (await all<CoachMessage>(
     "SELECT id, role, content, citations, generated_by, created_at FROM coach_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 20",
     [user.id],
-  ).reverse();
+  )).reverse();
 
   return (
     <Shell user={user} active="/coach">

@@ -24,7 +24,7 @@ import {
   upsertSkill,
 } from "../src/lib/engine";
 
-ensureSeeded();
+await ensureSeeded();
 
 const failures: string[] = [];
 function assert(ok: boolean, message: string): void {
@@ -107,7 +107,7 @@ async function makeStudent(spec: Spec): Promise<string> {
     await run("INSERT INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1) ON CONFLICT (user_id, interest) DO UPDATE SET weight = excluded.weight", [id, interest]);
   }
   for (const [skillId, rating] of spec.skills) {
-    upsertSkill(id, await requireSkill(skillId), { self_rating: rating });
+    await upsertSkill(id, await requireSkill(skillId), { self_rating: rating });
   }
   return id;
 }
@@ -121,20 +121,20 @@ type Outcome = {
   projects: string[];
 };
 
-function evaluate(userId: string, roleId: string, weeklyHours: number): Outcome {
-  const ranked = rankRoles(userId);
-  const gap = buildGap(userId, roleId);
+async function evaluate(userId: string, roleId: string, weeklyHours: number): Outcome {
+  const ranked = await rankRoles(userId);
+  const gap = await buildGap(userId, roleId);
   const readiness = (gap as unknown as { readiness?: number }).readiness ?? 0;
 
-  const gapId = saveGap(userId, gap);
-  const phases = planRoadmap(gap, weeklyHours, 12);
-  const roadmapId = saveRoadmap(userId, roleId, gapId, weeklyHours, 12, phases, {
+  const gapId = await saveGap(userId, gap);
+  const phases = await planRoadmap(gap, weeklyHours, 12);
+  const roadmapId = await saveRoadmap(userId, roleId, gapId, weeklyHours, 12, phases, {
     generated_by: "rules",
     model: "",
     rationale: "phase-5 personalisation check",
   });
-  const roadmap = getRoadmap(userId, roadmapId);
-  const projects = matchProjects(userId, roleId, 3);
+  const roadmap = await getRoadmap(userId, roadmapId);
+  const projects = await matchProjects(userId, roleId, 3);
 
   return {
     topRoles: ranked.slice(0, 3).map((role) => role.title),
@@ -204,7 +204,7 @@ const a = evaluate(aiml, mlRole.id, 12);
 const b = evaluate(fullstack, webRole.id, 18);
 
 // The undecided student has no target role yet: the app recommends first, then plans.
-const undecidedTop = rankRoles(undecided)[0];
+const undecidedTop = (await rankRoles(undecided))[0];
 const c = evaluate(undecided, undecidedTop.id, 8);
 
 function report(label: string, target: string, outcome: Outcome): void {

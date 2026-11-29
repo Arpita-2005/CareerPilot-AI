@@ -28,7 +28,7 @@ type Feedback = {
 export default async function InterviewPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await requireUser();
   const { error } = await searchParams;
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = profile?.target_role_id;
 
   if (!roleId) {
@@ -44,7 +44,7 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const questions = interviewQuestions(user.id, roleId, 6);
+  const questions = await interviewQuestions(user.id, roleId, 6);
   const history = await all<PracticeRow>(
     `SELECT p.id, p.answer, p.feedback, p.score, p.created_at, q.prompt
      FROM interview_practice p JOIN interview_questions q ON q.id = p.question_id

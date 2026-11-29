@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const stats = progressStats(user.id);
-  const gap = latestGap(user.id);
+  const profile = await getProfile(user.id);
+  const stats = await progressStats(user.id);
+  const gap = await latestGap(user.id);
   const roadmap = stats.roadmap;
 
   const nextTask = roadmap
@@ -141,7 +141,7 @@ export default async function DashboardPage() {
           ) : null}
 
           {gap && profile?.target_role_id ? (
-            <ReadinessCard breakdown={readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
+            <ReadinessCard breakdown={await readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
           ) : null}
 
           <Card>

@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 export default async function OnboardingPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const chosen = new Set(getInterests(user.id).map((row) => row.interest));
+  const profile = await getProfile(user.id);
+  const chosen = new Set((await getInterests(user.id)).map((row) => row.interest));
   const skills = await all<{ id: string; name: string; category: string }>(
     "SELECT id, name, category FROM skills ORDER BY category, name",
   );

@@ -115,7 +115,7 @@ export async function getSkillRows(userId: string): Promise<SkillRow[]> {
 }
 
 export async function getSkillLevels(userId: string): Promise<Map<string, SkillRow>> {
-  return new Map(await getSkillRows(userId).map((row) => [row.skill_id, row]));
+  return new Map((await getSkillRows(userId)).map((row) => [row.skill_id, row]));
 }
 
 /**
@@ -278,7 +278,7 @@ async function momentumScore(userId: string): Promise<number> {
 }
 
 export async function readinessFor(userId: string, roleId: string): Promise<ReadinessBreakdown> {
-  const requirements = await roleSkillMap().get(roleId) ?? [];
+  const requirements = (await roleSkillMap()).get(roleId) ?? [];
   const levels = await getSkillLevels(userId);
   const coverage = coverageFor(requirements, levels);
   const proficiency = proficiencyScore(requirements, levels);
@@ -424,7 +424,7 @@ export async function buildGap(userId: string, roleId: string): Promise<GapAnaly
   if (!role) throw new Error(`Unknown role: ${roleId}`);
 
   const levels = await getSkillLevels(userId);
-  const reqs = await roleSkillMap().get(roleId) ?? [];
+  const reqs = (await roleSkillMap()).get(roleId) ?? [];
 
   const items: GapItem[] = reqs.map(async (req) => {
     const level = levels.get(req.skill_id)?.effective_level ?? 0;
@@ -432,7 +432,7 @@ export async function buildGap(userId: string, roleId: string): Promise<GapAnaly
     return {
       skill_id: req.skill_id,
       name: await nameOfSkill(req.skill_id),
-      category: await one<{ category: string }>("SELECT category FROM skills WHERE id = ?", [req.skill_id])?.category ?? "General",
+      category: (await one<{ category: string }>("SELECT category FROM skills WHERE id = ?", [req.skill_id]))?.category ?? "General",
       importance: req.importance,
       required_level: req.required_level,
       effective_level: level,
@@ -541,7 +541,7 @@ export async function latestGap(userId: string): Promise<(GapAnalysis & { id: st
   if (!row) return undefined;
   const role = await one<RoleRow>("SELECT * FROM career_roles WHERE id = ?", [row.role_id]);
   if (!role) return undefined;
-  const coverage = await readinessFor(userId, row.role_id).coverage;
+  const coverage = (await readinessFor(userId, row.role_id)).coverage;
   return {
     id: row.id,
     role,
@@ -1024,7 +1024,7 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
   }>("SELECT * FROM projects");
 
   const statuses = new Map(
-    await all<{ project_id: string; status: string }>("SELECT project_id, status FROM project_recs WHERE user_id = ?", [userId]).map(
+    (await all<{ project_id: string; status: string }>("SELECT project_id, status FROM project_recs WHERE user_id = ?", [userId])).map(
       (row) => [row.project_id, row.status],
     ),
   );
@@ -1108,7 +1108,7 @@ export async function toggleTask(userId: string, taskId: string): Promise<{ stat
   }
 
   // Milestones follow their phase's tasks.
-  const phaseId = await one<{ phase_id: string }>("SELECT phase_id FROM tasks WHERE id = ?", [taskId])?.phase_id;
+  const phaseId = (await one<{ phase_id: string }>("SELECT phase_id FROM tasks WHERE id = ?", [taskId]))?.phase_id;
   if (phaseId) {
     const remaining = await one<{ n: number }>(
       "SELECT COUNT(*) AS n FROM tasks WHERE phase_id = ? AND status != 'done'",
@@ -1134,7 +1134,7 @@ export async function progressStats(userId: string) {
   const skills = await getSkillRows(userId);
   const profile = await getProfile(userId);
   const roleId = profile?.target_role_id ?? null;
-  const readiness = roleId ? await readinessFor(userId, roleId).readiness : 0;
+  const readiness = roleId ? (await readinessFor(userId, roleId)).readiness : 0;
   const milestones = roadmap
     ? await all<{ title: string; achieved_at: string | null }>("SELECT title, achieved_at FROM milestones WHERE roadmap_id = ?", [
         roadmap.id,
@@ -1247,8 +1247,8 @@ export async function publicPassport(slug: string) {
   const role = profile.target_role_id
     ? await one<RoleRow>("SELECT * FROM career_roles WHERE id = ?", [profile.target_role_id])
     : undefined;
-  const levels = await getSkillRows(userId).filter((row) => row.effective_level >= 2);
-  const readiness = profile.target_role_id ? await readinessFor(userId, profile.target_role_id).readiness : 0;
+  const levels = (await getSkillRows(userId)).filter((row) => row.effective_level >= 2);
+  const readiness = profile.target_role_id ? (await readinessFor(userId, profile.target_role_id)).readiness : 0;
   const roadmap = await getRoadmap(userId);
   const projects = await all<{ project_id: string; status: string }>("SELECT project_id, status FROM project_recs WHERE user_id = ?", [
     userId,
@@ -1260,7 +1260,7 @@ export async function publicPassport(slug: string) {
     skills: levels,
     roadmap: roadmap ? { totals: roadmap.totals, role: roadmap.role } : undefined,
     projects: projects.map(async (p) => ({
-      title: await one<{ title: string }>("SELECT title FROM projects WHERE id = ?", [p.project_id])?.title ?? p.project_id,
+      title: (await one<{ title: string }>("SELECT title FROM projects WHERE id = ?", [p.project_id]))?.title ?? p.project_id,
       status: p.status,
     })),
   };

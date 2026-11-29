@@ -11,10 +11,10 @@ export const dynamic = "force-dynamic";
 
 export default async function ExplorePage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const interests = getInterests(user.id);
-  const roles = rankRoles(user.id);
-  const notes = getNotes(user.id, "role");
+  const profile = await getProfile(user.id);
+  const interests = await getInterests(user.id);
+  const roles = await rankRoles(user.id);
+  const notes = await getNotes(user.id, "role");
   const targetId = profile?.target_role_id ?? null;
 
   if (!profile?.onboarded) {

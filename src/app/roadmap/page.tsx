@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 export default async function RoadmapPage({ searchParams }: { searchParams: Promise<{ replanned?: string }> }) {
   const user = await requireUser();
   const { replanned } = await searchParams;
-  const profile = getProfile(user.id);
-  const roadmap = getRoadmap(user.id);
+  const profile = await getProfile(user.id);
+  const roadmap = await getRoadmap(user.id);
 
   if (!roadmap) {
     return (
@@ -40,8 +40,8 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const revision = latestRevision(roadmap.id);
-  const notes = getNotes(user.id, "task");
+  const revision = await latestRevision(roadmap.id);
+  const notes = await getNotes(user.id, "task");
   const pct = roadmap.totals.tasks > 0 ? Math.round((roadmap.totals.done / roadmap.totals.tasks) * 100) : 0;
 
   return (

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function PassportPage({ params }: { params: Promise<{ slug: string }> }) {
   boot();
   const { slug } = await params;
-  const passport = publicPassport(slug);
+  const passport = await publicPassport(slug);
   if (!passport) notFound();
 
   const { profile, role, readiness, skills, roadmap, projects } = passport;

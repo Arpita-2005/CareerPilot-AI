@@ -46,41 +46,41 @@ export async function logoutAction(): Promise<void> {
 }
 
 export async function signupAction(formData: FormData): Promise<void> {
-  ensureSeeded();
+  await ensureSeeded();
   const email = text(formData, "email").toLowerCase();
   const name = text(formData, "name");
   const password = String(formData.get("password") ?? "");
 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect("/login?mode=signup&error=email");
   if (password.length < 8) redirect("/login?mode=signup&error=password");
-  if (findUserByEmail(email)) redirect("/login?mode=signup&error=exists");
+  if (await findUserByEmail(email)) redirect("/login?mode=signup&error=exists");
 
-  const userId = createUser(email, password, name);
+  const userId = await createUser(email, password, name);
   await createSession(userId);
   redirect("/onboarding");
 }
 
 export async function loginAction(formData: FormData): Promise<void> {
-  ensureSeeded();
+  await ensureSeeded();
   const email = text(formData, "email").toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (!email || !password) redirect("/login?error=missing");
 
-  const user = findUserByEmail(email);
+  const user = await findUserByEmail(email);
   if (!user || !verifyPassword(password, user.password_hash)) redirect("/login?error=credentials");
 
   await createSession(user.id);
-  if (email === DEMO_EMAIL) ensureDemoJourney(user.id);
-  const profile = getProfile(user.id);
+  if (email === DEMO_EMAIL) await ensureDemoJourney(user.id);
+  const profile = await getProfile(user.id);
   redirect(profile?.onboarded ? "/dashboard" : "/onboarding");
 }
 
 export async function demoAction(): Promise<void> {
-  ensureSeeded();
-  const user = findUserByEmail(DEMO_EMAIL);
+  await ensureSeeded();
+  const user = await findUserByEmail(DEMO_EMAIL);
   if (!user) redirect("/login?error=credentials");
   await createSession(user.id);
-  ensureDemoJourney(user.id);
+  await ensureDemoJourney(user.id);
   redirect("/dashboard");
 }
 
@@ -117,7 +117,7 @@ export async function saveProfileAction(formData: FormData): Promise<void> {
 
   // Self-ratings are the honest starting point before any assessment exists.
   for (const skillId of knownSkills) {
-    upsertSkill(user.id, skillId, { self_rating: 3 });
+    await upsertSkill(user.id, skillId, { self_rating: 3 });
   }
 
   await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
@@ -145,7 +145,7 @@ export async function selectRoleAction(formData: FormData): Promise<void> {
     user.id,
     "role_selected",
     roleId,
-    `Set target role: ${await one<{ title: string }>("SELECT title FROM career_roles WHERE id = ?", [roleId])?.title ?? roleId}`,
+    `Set target role: ${(await one<{ title: string }>("SELECT title FROM career_roles WHERE id = ?", [roleId]))?.title ?? roleId}`,
     "{}",
     nowIso(),
   ]);
@@ -158,7 +158,7 @@ export async function selectRoleAction(formData: FormData): Promise<void> {
 
 export async function analyzeGapAction(formData: FormData): Promise<void> {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = text(formData, "roleId") || profile?.target_role_id || "";
   if (!roleId) redirect("/explore");
 
@@ -166,9 +166,9 @@ export async function analyzeGapAction(formData: FormData): Promise<void> {
     await run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
   }
 
-  const gap = buildGap(user.id, roleId);
+  const gap = await buildGap(user.id, roleId);
   const narrative = await explainGap(user.id, gap);
-  const gapId = saveGap(user.id, {
+  const gapId = await saveGap(user.id, {
     ...gap,
     narrative: narrative.narrative,
     identified_gap: narrative.identified_gap,
@@ -177,7 +177,7 @@ export async function analyzeGapAction(formData: FormData): Promise<void> {
     model: narrative.model,
   });
 
-  saveProjectRecommendations(user.id, matchProjects(user.id, roleId, 4));
+  await saveProjectRecommendations(user.id, await matchProjects(user.id, roleId, 4));
 
   revalidatePath("/gap");
   revalidatePath("/projects");
@@ -203,13 +203,13 @@ export async function submitAssessmentAction(formData: FormData): Promise<void> 
   }
 
   const results = [...aggregate.entries()].map(([skill_id, value]) => ({ skill_id, ...value }));
-  if (results.length > 0) recordAttempt(user.id, results);
+  if (results.length > 0) await recordAttempt(user.id, results);
 
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   if (profile?.target_role_id) {
-    const gap = buildGap(user.id, profile.target_role_id);
-    saveGap(user.id, gap);
-    saveProjectRecommendations(user.id, matchProjects(user.id, profile.target_role_id, 4));
+    const gap = await buildGap(user.id, profile.target_role_id);
+    await saveGap(user.id, gap);
+    await saveProjectRecommendations(user.id, await matchProjects(user.id, profile.target_role_id, 4));
   }
 
   revalidatePath("/gap");
@@ -220,8 +220,8 @@ export async function submitAssessmentAction(formData: FormData): Promise<void> 
 /* ---------------------------------------------------------------- roadmap */
 
 async function buildAndSaveRoadmap(userId: string, roleId: string, weeklyHours: number, timelineWeeks: number) {
-  const gap = buildGap(userId, roleId);
-  const phases = planRoadmap(gap, weeklyHours, timelineWeeks);
+  const gap = await buildGap(userId, roleId);
+  const phases = await planRoadmap(gap, weeklyHours, timelineWeeks);
   const rationale = await explainRoadmap(
     userId,
     gap.role.title,
@@ -235,7 +235,7 @@ async function buildAndSaveRoadmap(userId: string, roleId: string, weeklyHours: 
     weeklyHours,
     timelineWeeks,
   );
-  const roadmapId = saveRoadmap(userId, roleId, latestGap(userId)?.id ?? null, weeklyHours, timelineWeeks, phases, {
+  const roadmapId = await saveRoadmap(userId, roleId, (await latestGap(userId))?.id ?? null, weeklyHours, timelineWeeks, phases, {
     generated_by: rationale.generated_by,
     model: rationale.model,
     rationale: rationale.rationale,
@@ -245,7 +245,7 @@ async function buildAndSaveRoadmap(userId: string, roleId: string, weeklyHours: 
 
 export async function generateRoadmapAction(): Promise<void> {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = profile?.target_role_id;
   if (!roleId) redirect("/explore");
 
@@ -258,7 +258,7 @@ export async function generateRoadmapAction(): Promise<void> {
 
 export async function replanAction(formData: FormData): Promise<void> {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = profile?.target_role_id;
   if (!roleId) redirect("/explore");
 
@@ -266,7 +266,7 @@ export async function replanAction(formData: FormData): Promise<void> {
   const timelineWeeks = int(formData, "timeline_weeks", profile.timeline_weeks, 4, 40);
   const reason = text(formData, "reason", "Availability changed");
 
-  const before = getRoadmap(user.id);
+  const before = await getRoadmap(user.id);
   await run("UPDATE profiles SET weekly_hours = ?, timeline_weeks = ?, updated_at = ? WHERE user_id = ?", [
     weeklyHours,
     timelineWeeks,
@@ -275,9 +275,9 @@ export async function replanAction(formData: FormData): Promise<void> {
   ]);
 
   const roadmapId = await buildAndSaveRoadmap(user.id, roleId, weeklyHours, timelineWeeks);
-  const after = getRoadmap(user.id, roadmapId);
+  const after = await getRoadmap(user.id, roadmapId);
   if (before && after) {
-    saveRevision(roadmapId, diffRoadmaps(before, after, reason));
+    await saveRevision(roadmapId, diffRoadmaps(before, after, reason));
   }
 
   revalidatePath("/roadmap");
@@ -287,7 +287,7 @@ export async function replanAction(formData: FormData): Promise<void> {
 export async function toggleTaskAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const taskId = text(formData, "taskId");
-  if (taskId) toggleTask(user.id, taskId);
+  if (taskId) await toggleTask(user.id, taskId);
   revalidatePath("/roadmap");
   revalidatePath("/dashboard");
 }
@@ -319,7 +319,7 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
           user.id,
           skillId,
         ]);
-        if (row) upsertSkill(user.id, skillId, { evidence: Math.min(3, row.evidence + 1) });
+        if (row) await upsertSkill(user.id, skillId, { evidence: Math.min(3, row.evidence + 1) });
       }
     }
   }
@@ -403,9 +403,9 @@ export async function practiceAnswerAction(formData: FormData): Promise<void> {
 
 export async function suggestQuestionsAction(): Promise<void> {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   if (!profile?.target_role_id) redirect("/explore");
-  interviewQuestions(user.id, profile.target_role_id, 6);
+  await interviewQuestions(user.id, profile.target_role_id, 6);
   revalidatePath("/interview");
 }
 
@@ -413,7 +413,7 @@ export async function suggestQuestionsAction(): Promise<void> {
 
 export async function togglePassportAction(): Promise<void> {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const slug = profile?.public_slug || `student-${user.id.slice(-6)}`;
   await run("UPDATE profiles SET public_slug = ?, passport_public = ?, updated_at = ? WHERE user_id = ?", [
     slug,
@@ -437,14 +437,14 @@ export async function explainMatchesAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const raw = text(formData, "kind");
   const kind: "role" | "project" | "task" = raw === "project" ? "project" : raw === "task" ? "task" : "role";
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = text(formData, "roleId") || profile?.target_role_id || "";
 
   let items: Array<{ id: string; title: string; detail: string }> = [];
   let back = "/explore";
 
   if (kind === "role") {
-    items = rankRoles(user.id)
+    items = (await rankRoles(user.id))
       .slice(0, 4)
       .map((role) => ({
         id: role.id,
@@ -454,14 +454,14 @@ export async function explainMatchesAction(formData: FormData): Promise<void> {
     back = "/explore";
   } else if (kind === "project") {
     if (!roleId) redirect("/explore");
-    items = matchProjects(user.id, roleId, 3).map((project) => ({
+    items = (await matchProjects(user.id, roleId, 3)).map((project) => ({
       id: project.id,
       title: project.title,
       detail: `closes ${project.closes.join(", ") || "no tracked gap"}, level ${project.level}/3, ${project.est_hours} hours, brief: ${project.brief}`,
     }));
     back = "/projects";
   } else {
-    const roadmap = getRoadmap(user.id);
+    const roadmap = await getRoadmap(user.id);
     if (!roadmap) redirect("/roadmap");
     items = roadmap.phases
       .flatMap((phase) => phase.tasks)
@@ -476,7 +476,7 @@ export async function explainMatchesAction(formData: FormData): Promise<void> {
   }
 
   const result = await explainMatches(user.id, kind, items);
-  saveNotes(user.id, kind, result);
+  await saveNotes(user.id, kind, result);
   revalidatePath(back);
   redirect(back);
 }

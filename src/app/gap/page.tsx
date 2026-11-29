@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function GapPage({ searchParams }: { searchParams: Promise<{ assessed?: string }> }) {
   const user = await requireUser();
   const { assessed } = await searchParams;
-  const profile = getProfile(user.id);
-  const gap = latestGap(user.id);
+  const profile = await getProfile(user.id);
+  const gap = await latestGap(user.id);
 
   if (!profile?.target_role_id) {
     return (
@@ -88,12 +88,12 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
 
       {profile?.target_role_id ? (
         <div style={{ marginTop: 16 }}>
-          <ReadinessCard breakdown={readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
+          <ReadinessCard breakdown={await readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
         </div>
       ) : null}
 
       <div style={{ marginTop: 16 }}>
-        <AiActivity rows={aiUsageSummary(user.id)} provider={aiProviderLabel()} />
+        <AiActivity rows={await aiUsageSummary(user.id)} provider={aiProviderLabel()} />
       </div>
 
       <div className="grid-2" style={{ margin: "16px 0" }}>
@@ -113,8 +113,8 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
           Priority 1 blocks the most other skills. Required level comes from the role definition.
         </p>
         <div className="stack">
-          {gap.gaps.map((item) => {
-            const resources = resourcesForSkill(item.skill_id);
+          {gap.gaps.map(async (item) => {
+            const resources = await resourcesForSkill(item.skill_id);
             return (
               <div key={item.skill_id} className="card card-flat" style={{ padding: 16 }}>
                 <div className="spread" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>

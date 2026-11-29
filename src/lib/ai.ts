@@ -290,8 +290,8 @@ export async function explainGap(userId: string, gap: GapAnalysis): Promise<GapN
   };
   if (!isAIEnabled()) return baseline;
 
-  const profile = getProfile(userId);
-  const interests = getInterests(userId);
+  const profile = await getProfile(userId);
+  const interests = await getInterests(userId);
   const existing = gap.existing.slice(0, 6).map((item) => `${item.name} (${levelWord(item.effective_level)} vs ${levelWord(item.required_level)} needed)`);
   const gaps = gap.gaps.slice(0, 8).map(
     (item) =>
@@ -299,7 +299,7 @@ export async function explainGap(userId: string, gap: GapAnalysis): Promise<GapN
   );
   const resources = gap.gaps
     .slice(0, 4)
-    .flatMap((item) => resourcesForSkill(item.skill_id).map((res) => `${item.name}: ${res.title} (${res.provider})`));
+    .flatMap(async (item) => (await resourcesForSkill(item.skill_id)).map((res) => `${item.name}: ${res.title} (${res.provider})`));
 
   const result = await generateJSON(
     "gap_narrative",
@@ -379,10 +379,10 @@ export type CoachReply = { answer: string; citations: string[]; generated_by: st
  * generic career advice or invent links.
  */
 export async function coachAnswer(userId: string, question: string): Promise<CoachReply> {
-  const profile = getProfile(userId);
-  const gap = latestGap(userId);
-  const roadmap = getRoadmap(userId);
-  const skills = getSkillRows(userId)
+  const profile = await getProfile(userId);
+  const gap = await latestGap(userId);
+  const roadmap = await getRoadmap(userId);
+  const skills = (await getSkillRows(userId))
     .sort((a, b) => b.effective_level - a.effective_level)
     .slice(0, 10);
 
@@ -394,7 +394,7 @@ export async function coachAnswer(userId: string, question: string): Promise<Coa
     roadmap
       ? `Current roadmap phase: ${roadmap.phases.find((p) => p.tasks.some((t) => t.status !== "done"))?.title ?? "all phases done"}; ${roadmap.totals.done}/${roadmap.totals.tasks} tasks done.`
       : "No roadmap yet.",
-    `Resource catalog: ${await all<{ title: string; provider: string; url: string }>("SELECT title, provider, url FROM resources LIMIT 24")
+    `Resource catalog: ${(await all<{ title: string; provider: string; url: string }>("SELECT title, provider, url FROM resources LIMIT 24"))
       .map((r) => `${r.title} (${r.provider})`)
       .join("; ")}`,
   ].join("\n");
@@ -624,8 +624,8 @@ export async function explainMatches(
   const empty: NotesResult = { notes: {}, generated_by: "rules", model: "" };
   if (!isAIEnabled() || items.length === 0) return empty;
 
-  const profile = getProfile(userId);
-  const interests = getInterests(userId);
+  const profile = await getProfile(userId);
+  const interests = await getInterests(userId);
   const framing = NOTE_FRAMING[kind];
 
   const result = await generateJSON(

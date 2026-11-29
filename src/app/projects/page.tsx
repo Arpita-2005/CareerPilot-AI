@@ -17,7 +17,7 @@ const STATUSES: Array<{ value: string; label: string }> = [
 
 export default async function ProjectsPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = profile?.target_role_id;
 
   if (!roleId) {
@@ -33,8 +33,8 @@ export default async function ProjectsPage() {
     );
   }
 
-  const matches = matchProjects(user.id, roleId, 6);
-  const notes = getNotes(user.id, "project");
+  const matches = await matchProjects(user.id, roleId, 6);
+  const notes = await getNotes(user.id, "project");
 
   return (
     <Shell user={user} active="/projects">

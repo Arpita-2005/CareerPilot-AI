@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AssessmentPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
   const roleId = profile?.target_role_id;
 
   if (!roleId) {
@@ -25,7 +25,7 @@ export default async function AssessmentPage() {
     );
   }
 
-  const skills = assessmentSkills(user.id, roleId, 6);
+  const skills = await assessmentSkills(user.id, roleId, 6);
   const totalItems = skills.reduce((sum, skill) => sum + skill.items.length, 0);
 
   if (skills.length === 0) {
