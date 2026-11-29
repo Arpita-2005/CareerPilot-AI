@@ -14,7 +14,6 @@ import {
   explainGap,
   explainMatches,
   isAIEnabled,
-  type NoteItem,
 } from "../src/lib/ai";
 
 const clip = (value: string | null | undefined, limit = 260): string =>
@@ -55,10 +54,10 @@ async function main() {
 
   // 3. Project recommendations ------------------------------------------------
   started = Date.now();
-  const items: NoteItem[] = matches.map((match) => ({
+  const items = matches.map((match) => ({
     id: match.id,
     title: match.title,
-    detail: (match as { detail?: string }).detail ?? "",
+    detail: `${match.brief} Closes: ${match.skillNames.join(", ")}. ~${match.est_hours}h.`,
   }));
   const notes = await explainMatches(user.id, "project", items);
   console.log(`\n[3] PROJECT  ${Date.now() - started}ms  generated_by=${notes.generated_by}  model=${notes.model}`);
