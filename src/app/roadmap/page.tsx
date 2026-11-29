@@ -3,6 +3,7 @@ import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag } from "@/components/
 import { requireUser } from "@/lib/session";
 import { getProfile, getRoadmap, latestRevision } from "@/lib/engine";
 import { generateRoadmapAction, replanAction, toggleTaskAction } from "@/lib/actions";
+import { SubmitButton, TaskToggle } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
           cta={
             profile?.target_role_id ? (
               <form action={generateRoadmapAction}>
-                <button className="btn btn-primary" type="submit">Generate my roadmap →</button>
+                <SubmitButton pendingLabel="Building your roadmap…">Generate my roadmap →</SubmitButton>
               </form>
             ) : (
               <Link href="/explore" className="btn btn-primary">Explore career paths →</Link>
@@ -107,7 +108,9 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
             <label className="label" htmlFor="reason">Why are you re-planning?</label>
             <input className="input" id="reason" name="reason" placeholder="Exams for three weeks" />
           </div>
-          <button className="btn btn-ghost" type="submit">Re-plan</button>
+          <SubmitButton className="btn btn-ghost" pendingLabel="Re-planning…">
+            Re-plan
+          </SubmitButton>
         </form>
       </Card>
 
@@ -133,14 +136,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
                   return (
                     <form key={task.id} action={toggleTaskAction} className={`task ${done ? "task-done" : ""}`}>
                       <input type="hidden" name="taskId" value={task.id} />
-                      <button
-                        type="submit"
-                        className={`check ${done ? "check-on" : ""}`}
-                        title={done ? "Mark as not done" : "Mark as done"}
-                        aria-label={done ? "Mark as not done" : "Mark as done"}
-                      >
-                        {done ? "✓" : ""}
-                      </button>
+                      <TaskToggle done={done} />
                       <div style={{ flex: 1 }}>
                         <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
                           <strong style={{ fontSize: "0.93rem", textDecoration: done ? "line-through" : "none" }}>{task.title}</strong>

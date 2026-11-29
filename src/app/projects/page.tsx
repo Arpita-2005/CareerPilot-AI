@@ -3,6 +3,7 @@ import { Shell, PageHead, Card, Badge, Meter, Empty } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, matchProjects } from "@/lib/engine";
 import { setProjectStatusAction } from "@/lib/actions";
+import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -91,12 +92,12 @@ export default async function ProjectsPage() {
                     <form key={status.value} action={setProjectStatusAction}>
                       <input type="hidden" name="projectId" value={project.id} />
                       <input type="hidden" name="status" value={status.value} />
-                      <button
+                      <SubmitButton
                         className={`btn btn-sm ${project.status === status.value ? "btn-primary" : "btn-ghost"}`}
-                        type="submit"
+                        pendingLabel="Saving…"
                       >
                         {status.label}
-                      </button>
+                      </SubmitButton>
                     </form>
                   ))}
                 </div>

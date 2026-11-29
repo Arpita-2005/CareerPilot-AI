@@ -3,6 +3,7 @@ import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots } from "@/componen
 import { requireUser } from "@/lib/session";
 import { getInterests, getProfile, prettyInterest, rankRoles } from "@/lib/engine";
 import { selectRoleAction } from "@/lib/actions";
+import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -101,9 +102,12 @@ export default async function ExplorePage() {
                   </div>
                   <form action={selectRoleAction}>
                     <input type="hidden" name="roleId" value={role.id} />
-                    <button className={`btn btn-sm btn-wide ${isTarget ? "btn-ghost" : "btn-primary"}`} type="submit">
+                    <SubmitButton
+                      className={`btn btn-sm btn-wide ${isTarget ? "btn-ghost" : "btn-primary"}`}
+                      pendingLabel="Setting target…"
+                    >
                       {isTarget ? "Re-take assessment →" : "Make this my target →"}
-                    </button>
+                    </SubmitButton>
                   </form>
                 </div>
               </div>

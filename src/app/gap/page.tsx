@@ -3,6 +3,7 @@ import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots, AiTag } from "@/c
 import { requireUser } from "@/lib/session";
 import { getProfile, latestGap, levelWord, resourcesForSkill } from "@/lib/engine";
 import { analyzeGapAction } from "@/lib/actions";
+import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
           body="We compare your scored and self-rated skills with every requirement of your target role, then rank the shortfall by prerequisite order and importance."
           cta={
             <form action={analyzeGapAction}>
-              <button className="btn btn-primary" type="submit">Analyse my gaps →</button>
+              <SubmitButton pendingLabel="Analysing your gaps…">Analyse my gaps →</SubmitButton>
             </form>
           }
         />
@@ -165,7 +166,9 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
       <div className="row" style={{ gap: 12, marginTop: 18, flexWrap: "wrap" }}>
         <Link href="/roadmap" className="btn btn-primary">Build my roadmap →</Link>
         <form action={analyzeGapAction}>
-          <button className="btn btn-ghost" type="submit">Re-run analysis</button>
+          <SubmitButton className="btn btn-ghost" pendingLabel="Re-running analysis…">
+            Re-run analysis
+          </SubmitButton>
         </form>
         <Link href="/assessment" className="btn btn-ghost">Improve a score</Link>
       </div>

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/session";
 import { all, parseJson } from "@/lib/db";
 import { getProfile, latestGap, getRoadmap } from "@/lib/engine";
 import { askCoachAction } from "@/lib/actions";
+import { SubmitButton, FormPending } from "@/components/submit";
 import { isAIEnabled, aiProviderLabel } from "@/lib/ai";
 import Link from "next/link";
 
@@ -108,8 +109,9 @@ export default async function CoachPage() {
             placeholder="e.g. I have exams for two weeks — how should I adjust my plan?"
             required
           />
+          <FormPending label="Reading your readiness, gaps and next task…" />
           <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-            <button className="btn btn-primary" type="submit">Ask the coach →</button>
+            <SubmitButton pendingLabel="Thinking with your context…">Ask the coach →</SubmitButton>
             <span className="tiny muted">Answers cite your readiness, next task and gaps.</span>
           </div>
         </form>
@@ -118,7 +120,9 @@ export default async function CoachPage() {
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           {PROMPTS.map((prompt) => (
             <form key={prompt} action={askCoachAction}>
-              <button className="chip" type="submit" name="question" value={prompt}>{prompt}</button>
+              <SubmitButton className="chip" name="question" value={prompt} pendingLabel="…">
+                {prompt}
+              </SubmitButton>
             </form>
           ))}
         </div>

@@ -3,6 +3,7 @@ import { Shell, PageHead, Card, Badge, Empty, StepDots } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { assessmentSkills, getProfile, levelWord } from "@/lib/engine";
 import { submitAssessmentAction } from "@/lib/actions";
+import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +90,7 @@ export default async function AssessmentPage() {
         ))}
 
         <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-          <button className="btn btn-primary" type="submit">Submit answers &amp; analyse gaps →</button>
+          <SubmitButton pendingLabel="Scoring answers & analysing gaps…">Submit answers &amp; analyse gaps →</SubmitButton>
           <span className="small muted">Your score updates the gap analysis immediately.</span>
         </div>
       </form>

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { all, parseJson } from "@/lib/db";
 import { getProfile, interviewQuestions } from "@/lib/engine";
 import { practiceAnswerAction } from "@/lib/actions";
+import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,9 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
                   placeholder="Answer as you would out loud — structure it: situation, what you did, result."
                   required
                 />
-                <button className="btn btn-ghost btn-sm" type="submit">Get feedback →</button>
+                <SubmitButton className="btn btn-ghost btn-sm" pendingLabel="Scoring your answer…">
+                  Get feedback →
+                </SubmitButton>
               </form>
             </Card>
           ))}

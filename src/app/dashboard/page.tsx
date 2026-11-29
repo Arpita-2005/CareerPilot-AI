@@ -3,6 +3,7 @@ import { Shell, PageHead, Card, Badge, Meter, Kpi, AiTag } from "@/components/ui
 import { requireUser } from "@/lib/session";
 import { getProfile, latestGap, progressStats } from "@/lib/engine";
 import { togglePassportAction } from "@/lib/actions";
+import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
@@ -157,9 +158,9 @@ export default async function DashboardPage() {
                 )}
                 <div className="row" style={{ gap: 8 }}>
                   <form action={togglePassportAction}>
-                    <button className="btn btn-ghost btn-sm" type="submit">
+                    <SubmitButton className="btn btn-ghost btn-sm" pendingLabel="Saving…">
                       {profile.passport_public ? "Make private" : "Make public"}
-                    </button>
+                    </SubmitButton>
                   </form>
                   <Badge tone={profile.passport_public ? "good" : "warn"}>
                     {profile.passport_public ? "public" : "private"}
