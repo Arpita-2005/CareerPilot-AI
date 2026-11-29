@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbStatus, one } from "@/lib/db";
+import { dbStatus, getPool, one } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function GET() {
 
   let seedVersion: string | null = null;
   let counts: Record<string, number> = {};
+  let timings: Record<string, number> = {};
   try {
     const started = Date.now();
     // Phase timings: connection setup is separate from warm query cost, so a
@@ -53,10 +54,11 @@ export async function GET() {
       attempts: Number(row?.attempts ?? 0),
       roadmaps: Number(row?.roadmaps ?? 0),
     };
+    timings = { firstQueryMs: firstQuery, warmQueryMs: warmQuery, totalMs: Date.now() - started };
   } catch {
     // The meta table only exists once seeding has started; the status above is
     // still the useful part of the response in that case.
   }
 
-  return NextResponse.json({ ...status, seedVersion, counts });
+  return NextResponse.json({ ...status, seedVersion, counts, timings });
 }
