@@ -104,7 +104,7 @@ async function makeStudent(spec: Spec): Promise<string> {
   );
 
   for (const interest of spec.interests) {
-    await run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [id, interest]);
+    await run("INSERT INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1) ON CONFLICT (user_id, interest) DO UPDATE SET weight = excluded.weight", [id, interest]);
   }
   for (const [skillId, rating] of spec.skills) {
     upsertSkill(id, await requireSkill(skillId), { self_rating: rating });

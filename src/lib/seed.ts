@@ -1099,26 +1099,26 @@ const DEMO_SKILLS: Array<[string, number]> = [
 
 async function insertTaxonomy(): Promise<void> {
   for (const [id, name, category, description] of SKILLS) {
-    await run("INSERT OR REPLACE INTO skills (id, name, category, description) VALUES (?, ?, ?, ?)", [id, name, category, description]);
+    await run("INSERT INTO skills (id, name, category, description) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, category = excluded.category, description = excluded.description", [id, name, category, description]);
   }
   for (const [skill, prereq] of PREREQS) {
-    await run("INSERT OR IGNORE INTO skill_prereqs (skill_id, prereq_id) VALUES (?, ?)", [skill, prereq]);
+    await run("INSERT INTO skill_prereqs (skill_id, prereq_id) VALUES (?, ?) ON CONFLICT (skill_id, prereq_id) DO NOTHING", [skill, prereq]);
   }
   for (const role of ROLES) {
     await run(
-      "INSERT OR REPLACE INTO career_roles (id, title, summary, day_in_life, salary_band, demand, interests, entry_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO career_roles (id, title, summary, day_in_life, salary_band, demand, interests, entry_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, summary = excluded.summary, day_in_life = excluded.day_in_life, salary_band = excluded.salary_band, demand = excluded.demand, interests = excluded.interests, entry_note = excluded.entry_note",
       [role.id, role.title, role.summary, role.day, role.salary, role.demand, role.interests, role.entry],
     );
     for (const [skill, importance, required, core] of role.skills) {
       await run(
-        "INSERT OR REPLACE INTO role_skills (role_id, skill_id, importance, required_level, is_core) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO role_skills (role_id, skill_id, importance, required_level, is_core) VALUES (?, ?, ?, ?, ?) ON CONFLICT (role_id, skill_id) DO UPDATE SET importance = excluded.importance, required_level = excluded.required_level, is_core = excluded.is_core",
         [role.id, skill, importance, required, core],
       );
     }
   }
   for (const project of PROJECTS) {
     await run(
-      "INSERT OR REPLACE INTO projects (id, title, brief, level, skills, deliverables, rubric, est_hours, portfolio_blurb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO projects (id, title, brief, level, skills, deliverables, rubric, est_hours, portfolio_blurb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, brief = excluded.brief, level = excluded.level, skills = excluded.skills, deliverables = excluded.deliverables, rubric = excluded.rubric, est_hours = excluded.est_hours, portfolio_blurb = excluded.portfolio_blurb",
       [
         project.id,
         project.title,
@@ -1135,21 +1135,21 @@ async function insertTaxonomy(): Promise<void> {
   for (let i = 0; i < RESOURCES.length; i += 1) {
     const resource = RESOURCES[i];
     await run(
-      "INSERT OR REPLACE INTO resources (id, title, provider, url, type, skill_id, level, is_free) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+      "INSERT INTO resources (id, title, provider, url, type, skill_id, level, is_free) VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT (id) DO UPDATE SET title = excluded.title, provider = excluded.provider, url = excluded.url, type = excluded.type, skill_id = excluded.skill_id, level = excluded.level, is_free = excluded.is_free",
       [`res_${resource.skill}_${i}`, resource.title, resource.provider, resource.url, resource.type, resource.skill, resource.level],
     );
   }
   for (let i = 0; i < ITEMS.length; i += 1) {
     const item = ITEMS[i];
     await run(
-      "INSERT OR REPLACE INTO assessment_items (id, skill_id, prompt, options, answer_index, explanation, difficulty) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO assessment_items (id, skill_id, prompt, options, answer_index, explanation, difficulty) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET skill_id = excluded.skill_id, prompt = excluded.prompt, options = excluded.options, answer_index = excluded.answer_index, explanation = excluded.explanation, difficulty = excluded.difficulty",
       [`item_${item.skill}_${i}`, item.skill, item.prompt, JSON.stringify(item.options), item.answer, item.explanation, item.difficulty],
     );
   }
   for (let i = 0; i < INTERVIEW_QUESTIONS.length; i += 1) {
     const q = INTERVIEW_QUESTIONS[i];
     await run(
-      "INSERT OR REPLACE INTO interview_questions (id, role_id, skill_id, type, prompt, rubric, level) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO interview_questions (id, role_id, skill_id, type, prompt, rubric, level) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET role_id = excluded.role_id, skill_id = excluded.skill_id, type = excluded.type, prompt = excluded.prompt, rubric = excluded.rubric, level = excluded.level",
       [`iq_${q.role}_${i}`, q.role, q.skill, q.type, q.prompt, q.rubric, q.level],
     );
   }
@@ -1181,12 +1181,12 @@ async function ensureDemoUser(): Promise<void> {
     ["data", 0.8],
     ["math", 0.6],
   ] as Array<[string, number]>) {
-    await run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, ?)", [userId, interest, weight]);
+    await run("INSERT INTO profile_interests (user_id, interest, weight) VALUES (?, ?, ?) ON CONFLICT (user_id, interest) DO UPDATE SET weight = excluded.weight", [userId, interest, weight]);
   }
   for (const [skill, rating] of DEMO_SKILLS) {
     await run(
-      `INSERT OR REPLACE INTO profile_skills (user_id, skill_id, self_rating, assessed_level, evidence, effective_level, updated_at)
-       VALUES (?, ?, ?, NULL, 0, ?, ?)`,
+      `INSERT INTO profile_skills (user_id, skill_id, self_rating, assessed_level, evidence, effective_level, updated_at)
+       VALUES (?, ?, ?, NULL, 0, ?, ?) ON CONFLICT (user_id, skill_id) DO UPDATE SET self_rating = excluded.self_rating, assessed_level = excluded.assessed_level, evidence = excluded.evidence, effective_level = excluded.effective_level, updated_at = excluded.updated_at`,
       [userId, skill, rating, rating, nowIso()],
     );
   }
@@ -1209,7 +1209,7 @@ export async function ensureSeeded(): Promise<void> {
   await tx(async () => {
     await insertTaxonomy();
     await ensureDemoUser();
-    await run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', ?)", [SEED_VERSION]);
+    await run("INSERT INTO meta (key, value) VALUES ('seed_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [SEED_VERSION]);
   });
   seededInProcess = true;
 }

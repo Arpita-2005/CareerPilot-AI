@@ -112,7 +112,7 @@ export async function saveProfileAction(formData: FormData): Promise<void> {
 
   await run("DELETE FROM profile_interests WHERE user_id = ?", [user.id]);
   for (const interest of interests) {
-    await run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [user.id, interest]);
+    await run("INSERT INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1) ON CONFLICT (user_id, interest) DO UPDATE SET weight = excluded.weight", [user.id, interest]);
   }
 
   // Self-ratings are the honest starting point before any assessment exists.
