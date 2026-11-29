@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/session";
 import { all, parseJson } from "@/lib/db";
 import { getProfile, latestGap, getRoadmap } from "@/lib/engine";
 import { askCoachAction } from "@/lib/actions";
+import { addCoachTaskAction } from "@/lib/engagement-actions";
 import { SubmitButton, FormPending } from "@/components/submit";
 import { isAIEnabled, aiProviderLabel } from "@/lib/ai";
 import Link from "next/link";
@@ -83,6 +84,18 @@ export default async function CoachPage() {
                     {isUser ? null : <AiTag generatedBy={message.generated_by} />}
                   </div>
                   <p className="small" style={{ margin: 0, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{message.content}</p>
+                  {isUser ? null : (
+                    <form action={addCoachTaskAction} className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                      <input
+                        type="hidden"
+                        name="title"
+                        value={message.content.replace(/\s+/g, " ").replace(/[*#]/g, "").slice(0, 150)}
+                      />
+                      <SubmitButton className="btn btn-sm" pendingLabel="Adding…">
+                        Add to my roadmap
+                      </SubmitButton>
+                    </form>
+                  )}
                   {citations.length > 0 ? (
                     <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 10 }}>
                       {citations.slice(0, 5).map((citation) => (
