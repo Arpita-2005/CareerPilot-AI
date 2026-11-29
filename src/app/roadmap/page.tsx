@@ -108,8 +108,6 @@ export default async function RoadmapPage({
         </Card>
       ) : null}
 
-      <StepDots steps={["Profile", "Discover", "Assess", "Roadmap"]} current={3} />
-
       <Card className="panel-hero">
         <div className="spread" style={{ gap: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div style={{ maxWidth: 600 }}>
