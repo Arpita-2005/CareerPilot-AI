@@ -423,7 +423,7 @@ export async function rankRoles(userId: string): Promise<RoleFit[]> {
 }
 
 const skillNameCache = new Map<string, string>();
-async function nameOfSkill(skillId: string): Promise<string> {
+export async function nameOfSkill(skillId: string): Promise<string> {
   if (!skillNameCache.has(skillId)) {
     const row = await one<{ name: string }>("SELECT name FROM skills WHERE id = ?", [skillId]);
     skillNameCache.set(skillId, row?.name ?? skillId);
