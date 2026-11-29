@@ -49,7 +49,7 @@ export default async function ExportPage() {
             <p className="tiny mono muted" style={{ margin: 0, textTransform: "uppercase", letterSpacing: "0.12em" }}>
               Career development record
             </p>
-            <h2 style={{ margin: "4px 0 2px", fontSize: "1.35rem" }}>{displayName(user)}</h2>
+            <h2 style={{ margin: "4px 0 2px", fontSize: "1.35rem" }}>{displayName(profile?.full_name, user.name)}</h2>
             <p className="small muted" style={{ margin: 0 }}>
               Target role: {role?.title ?? "not chosen yet"} · Generated {new Date().toLocaleDateString()}
             </p>
