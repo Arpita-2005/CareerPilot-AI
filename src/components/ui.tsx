@@ -195,7 +195,10 @@ export function StepDots({ steps, current }: { steps: string[]; current: number 
   const step = Math.min(current + 1, steps.length);
   return (
     <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-      <span className="tiny mono" style={{ color: "var(--accent)" }}>
+      <span
+        className="tiny mono"
+        style={{ color: "var(--accent)", textTransform: "none", letterSpacing: "0.01em", fontSize: 12.5 }}
+      >
         Step {step} of {steps.length}
       </span>
       <div className="step-dots" role="list" aria-label={`Journey progress: step ${step} of ${steps.length}`}>
