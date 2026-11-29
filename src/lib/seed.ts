@@ -1171,8 +1171,8 @@ function ensureDemoUser(): void {
     nowIso(),
   ]);
   run(
-    `INSERT INTO profiles (user_id, full_name, education_level, degree, field_of_study, year_of_study, weekly_hours, timeline_weeks, target_role_id, goal_status, onboarded, public_slug, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    `INSERT INTO profiles (user_id, full_name, education_level, degree, field_of_study, year_of_study, weekly_hours, timeline_weeks, target_role_id, goal_status, onboarded, public_slug, passport_public, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, ?)`,
     [userId, "Aarav Sharma", "B.Tech", "Computer Science", "Computer Science & Engineering", 2, 10, 12, "ai_ml_engineer", "exploring", "aarav-demo", nowIso()],
   );
   for (const [interest, weight] of [

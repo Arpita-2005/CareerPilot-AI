@@ -146,9 +146,15 @@ export default async function DashboardPage() {
             </p>
             {profile?.public_slug ? (
               <div className="stack-sm">
-                <Link href={`/passport/${profile.public_slug}`} className="small" style={{ color: "var(--accent)" }}>
-                  /passport/{profile.public_slug} ↗
-                </Link>
+                {profile.passport_public ? (
+                  <Link href={`/passport/${profile.public_slug}`} className="small" style={{ color: "var(--accent)" }}>
+                    /passport/{profile.public_slug} ↗
+                  </Link>
+                ) : (
+                  <p className="small muted" style={{ margin: 0 }}>
+                    Private — make it public to get a shareable link.
+                  </p>
+                )}
                 <div className="row" style={{ gap: 8 }}>
                   <form action={togglePassportAction}>
                     <button className="btn btn-ghost btn-sm" type="submit">

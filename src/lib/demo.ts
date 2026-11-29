@@ -1,4 +1,4 @@
-import { all, one } from "./db";
+import { all, one, run } from "./db";
 import {
   buildGap,
   getProfile,
@@ -29,6 +29,12 @@ export function ensureDemoJourney(userId: string): void {
   const profile = getProfile(userId);
   const roleId = profile?.target_role_id;
   if (!profile || !roleId) return;
+
+  // The seeded profile carries a slug, but a passport stays private until it is
+  // published (publicPassport requires passport_public = 1). Without this the
+  // dashboard would link to a slug that 404s. Idempotent, so it also repairs
+  // databases seeded before the flag was set.
+  run("UPDATE profiles SET passport_public = 1 WHERE user_id = ? AND public_slug IS NOT NULL", [userId]);
 
   const attemptCount = one<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?", [userId])?.n ?? 0;
   if (attemptCount === 0) {
