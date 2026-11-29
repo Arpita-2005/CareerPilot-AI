@@ -1,6 +1,8 @@
 import { Shell, PageHead, Card } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { saveProfileAction } from "@/lib/actions";
+import { demoPrefillAction } from "@/lib/engagement-actions";
+import { SubmitButton } from "@/components/submit";
 import { INTERESTS } from "@/lib/seed";
 import { all } from "@/lib/db";
 import { getInterests, getProfile } from "@/lib/engine";
@@ -22,6 +24,23 @@ export default async function OnboardingPage() {
         title="Tell us where you actually are"
         lead="This profile drives every recommendation. Be honest about your hours — the roadmap is built around the time you really have, not an ideal week."
       />
+
+      <Card className="card-flat" style={{ marginBottom: 16 }}>
+        <div className="spread" style={{ gap: 12, flexWrap: "wrap" }}>
+          <div style={{ maxWidth: 520 }}>
+            <h2 style={{ margin: "0 0 4px", fontSize: "1rem" }}>In a hurry?</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              Save a realistic sample student — 3rd-year IT, AI and data interests, 8 hours a week — and jump straight to career
+              discovery. You can edit any of it later.
+            </p>
+          </div>
+          <form action={demoPrefillAction}>
+            <SubmitButton className="btn btn-ghost" pendingLabel="Filling…">
+              Try demo profile
+            </SubmitButton>
+          </form>
+        </div>
+      </Card>
 
       <form action={saveProfileAction} className="stack">
         <Card>

@@ -128,6 +128,45 @@ export default async function ExplorePage() {
         })}
       </div>
 
+      <div className="grid-2" style={{ marginTop: 18 }}>
+        <Card className="card-flat">
+          <h2 style={{ margin: "0 0 6px", fontSize: "1rem" }}>Campus placements and internships</h2>
+          <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>
+            On-campus season for final-year students runs August to December: pre-placement talks in July-August, online tests from
+            August. Off-campus internships for 2nd and 3rd years usually open December to February. Aim to have two shipped projects
+            and at least one verified skill stack ready before your campus season starts.
+          </p>
+        </Card>
+        <Card className="card-flat">
+          <h2 style={{ margin: "0 0 6px", fontSize: "1rem" }}>Service vs product companies</h2>
+          <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>
+            Service companies hire in volume on aptitude, core CS basics and communication. Product companies and startups test data
+            structures, one language in depth and a project you can defend in detail. Build for both: keep fundamentals strong and
+            keep one project deep enough to discuss for ten minutes.
+          </p>
+        </Card>
+        <Card className="card-flat">
+          <h2 style={{ margin: "0 0 6px", fontSize: "1rem" }}>ATS-friendly resume basics</h2>
+          <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+            <li>One page, no tables, columns or photo.</li>
+            <li>Standard headings: Education, Skills, Projects, Experience, Achievements.</li>
+            <li>Mirror keywords from the job description you are applying to.</li>
+            <li>Every project gets a link and one measurable result.</li>
+          </ul>
+        </Card>
+        <Card className="card-flat">
+          <h2 style={{ margin: "0 0 6px", fontSize: "1rem" }}>GATE or higher studies</h2>
+          <p className="small muted" style={{ margin: "0 0 10px", lineHeight: 1.6 }}>
+            If research, an M.Tech or a PSU role appeals to you, GATE is a parallel path: it rewards CS fundamentals — algorithms,
+            operating systems, DBMS, networks and maths — much of which overlaps with this roadmap. Decide by your third year and
+            keep the overlap working for you either way.
+          </p>
+          <Link href="/export" className="btn btn-ghost btn-sm">
+            Download my readiness passport (PDF) →
+          </Link>
+        </Card>
+      </div>
+
       <Card className="card-flat" style={{ marginTop: 18 }}>
         <div className="spread" style={{ gap: 12, flexWrap: "wrap" }}>
           <p className="small muted" style={{ margin: 0, maxWidth: 620 }}>
