@@ -87,10 +87,24 @@ Set these in **Settings → Environment variables** (or `.env.local`):
 | --- | --- | --- |
 | `LLM_API_KEY` | For live AI | Key for any OpenAI-compatible provider |
 | `LLM_MODEL` | For live AI | e.g. a Llama/Qwen/Gemini model id offered by that provider |
-| `LLM_BASE_URL` | Optional | Defaults to the standard OpenAI-compatible endpoint |
+| `LLM_BASE_URL` | Optional | Explicit endpoint; a `gemini*` model with no value routes to Google AI Studio automatically |
+| `LLM_FALLBACK_MODELS` | Optional | Comma-separated models to try when the primary is congested (Gemini default: `gemini-2.5-flash`) |
 | `DATA_DIR` | Optional | Where the SQLite file lives (default `.data`) |
 
 Free options that work without a paid plan: Groq, Google AI Studio, OpenRouter free models, or a local Ollama instance.
+
+**Endpoint routing.** Google AI Studio is called through its OpenAI-compatible endpoint
+(`https://generativelanguage.googleapis.com/v1beta/openai`). When `LLM_MODEL` starts with `gemini` and
+`LLM_BASE_URL` is unset, the adapter routes there instead of the Groq default — otherwise a Google key
+would be posted to the wrong host and every feature would silently fall back to the rules engine.
+
+**Capacity handling.** Free tiers return `503 high demand` and `429` regularly, so a request tries the
+primary model and then the fallback chain, each with its own 20s deadline. The model that last succeeded
+is tried first on later requests (sticky routing), so subsequent calls stay fast while a congested primary
+recovers. Failures are logged to `ai_runs` with the model chain, so a fallback is visible rather than silent.
+
+Verified against Google AI Studio: `gemini-3.8-flash` was capacity-blocked (503) during testing, so the
+coach, gap and project explanations were served by `gemini-2.5-flash` with the badge naming that model.
 
 **What is AI-generated vs deterministic** is visible in the UI: every AI block carries a badge naming its provider and model, or says *deterministic engine* when the fallback path produced it. All AI output is validated with zod and repaired once before falling back, so malformed JSON cannot break a page. Each call is logged to `ai_runs` with feature, status, latency and model — so claims about AI usage are auditable.
 
