@@ -27,6 +27,10 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
               <Link
                 key={item.href}
                 href={item.href}
+                // Every route is authenticated and hits the database. Prefetching
+                // all eight on load fired eight concurrent server renders, which
+                // starved the page the student was actually waiting for.
+                prefetch={false}
                 className={`navlink${active === item.href ? " navlink-on" : ""}`}
               >
                 {item.label}
