@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -28,9 +28,17 @@ const EXTRA = [
 
 export function MobileNav({ active }: { active?: string }) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const extraActive = EXTRA.some((item) => item.href === active);
 
-  return (
+  useEffect(() => setMounted(true), []);
+
+  // Portalled into <body>: the bar is rendered inside the blurred sticky header,
+  // which is the containing block for position:fixed, so left un-portalled it
+  // would sit at the header's bottom edge and cover the header's own controls.
+  if (!mounted) return null;
+
+  return createPortal(
     <>
       <nav className="bottomnav" aria-label="Main sections">
         {CORE.map((item) => (
@@ -54,37 +62,32 @@ export function MobileNav({ active }: { active?: string }) {
         </button>
       </nav>
 
-      {open && typeof document !== "undefined"
-        ? createPortal(
-            // Rendered into <body>: the bar lives inside the blurred header, which
-            // would otherwise act as the containing block for position:fixed and
-            // push the sheet off the top of the screen.
-            <div className="sheet-backdrop" role="presentation" onClick={() => setOpen(false)}>
-              <div
-                className="sheet"
-                id="more-sections"
-                role="dialog"
-                aria-modal="true"
-                aria-label="More sections"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="sheet-head">
-                  <span className="tiny mono">More sections</span>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-                    Close
-                  </button>
-                </div>
-                {EXTRA.map((item) => (
-                  <Link key={item.href} href={item.href} className="sheet-item" onClick={() => setOpen(false)}>
-                    {item.label}
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                ))}
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
-    </>
+      {open ? (
+        <div className="sheet-backdrop" role="presentation" onClick={() => setOpen(false)}>
+          <div
+            className="sheet"
+            id="more-sections"
+            role="dialog"
+            aria-modal="true"
+            aria-label="More sections"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="sheet-head">
+              <span className="tiny mono">More sections</span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </div>
+            {EXTRA.map((item) => (
+              <Link key={item.href} href={item.href} className="sheet-item" onClick={() => setOpen(false)}>
+                {item.label}
+                <span aria-hidden="true">→</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>,
+    document.body,
   );
 }
