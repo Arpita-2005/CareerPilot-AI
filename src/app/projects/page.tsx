@@ -120,7 +120,7 @@ export default async function ProjectsPage({
               </div>
 
               <div style={{ minWidth: 230, flex: "0 0 auto" }}>
-                <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>Gap impact</div>
+                <div className="small muted">Impact</div>
                 <div className="kpi" style={{ margin: "6px 0 8px" }}>{project.closes.length > 0 ? "High" : "Medium"}</div>
                 <Meter value={Math.min(100, project.score * 10)} good={project.closes.length > 0} />
                 <div className="tiny muted" style={{ margin: "8px 0 12px" }}>
