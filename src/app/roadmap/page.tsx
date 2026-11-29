@@ -170,7 +170,7 @@ export default async function RoadmapPage({
         </div>
         <div className="divider" />
         <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-          <ExplainNotesButton />
+          <ExplainNotesButton kind="task" label="Explain my tasks" />
           <Link href="/projects" className="btn btn-ghost btn-sm">
             Prove it with a project
           </Link>
