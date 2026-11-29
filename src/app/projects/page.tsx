@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell, PageHead, Card, Badge, Meter, Empty } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Empty, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, matchProjects } from "@/lib/engine";
 import { getNotes } from "@/lib/ai";
@@ -29,11 +29,15 @@ export default async function ProjectsPage({
   if (!roleId) {
     return (
       <Shell user={user} active="/projects">
-        <PageHead eyebrow="Portfolio" title="Projects that close your gaps" lead="Matched to the skills you are missing." />
+        <PageHead title="Projects" lead="Build work that proves the skills you are missing." />
         <Empty
-          title="Pick a target role first"
-          body="Project matching works from your gap list, so it needs a target role and a gap analysis."
-          cta={<Link href="/explore" className="btn btn-primary">Explore career paths →</Link>}
+          title="Pick a career goal first"
+          body="Projects are matched to the skills you still need, so we need your goal and skill check first."
+          cta={
+            <Link href="/explore" className="btn btn-primary">
+              Choose a career
+            </Link>
+          }
         />
       </Shell>
     );
@@ -45,172 +49,183 @@ export default async function ProjectsPage({
   return (
     <Shell user={user} active="/projects">
       <PageHead
-        eyebrow="Portfolio"
-        title="Projects that close your gaps"
-        lead="Each brief is scored on how much of your shortfall it turns into evidence an interviewer can check."
+        title="Projects"
+        lead="Each project closes a specific gap and gives you something to show."
+        action={
+          <ExplainNotesButton
+            kind="project"
+            roleId={roleId}
+            label="Explain with AI"
+            hint="The ranking is calculated; the model explains how each project proves the gap is closed."
+          />
+        }
       />
 
       {error === "evidence" ? (
-        <Card className="card-flat" style={{ marginBottom: 16, borderColor: "var(--bad)" }}>
-          <p className="small" style={{ margin: 0, lineHeight: 1.6 }}>
-            <strong>Shipped needs proof. </strong>
-            Add a working GitHub or demo link and one line on what you built. That is what counts as project evidence — a status
-            click alone does not raise your readiness score.
-          </p>
-        </Card>
+        <div className="banner banner-warn" style={{ marginBottom: 16 }} role="alert">
+          <span className="small" style={{ flex: "1 1 240px" }}>
+            To mark a project as shipped, add a working GitHub or demo link and one line about what you built.
+          </span>
+        </div>
       ) : null}
 
-      <div className="stack">
-        {matches.map((project) => (
-          <Card key={project.id}>
-            <div className="spread" style={{ gap: 18, flexWrap: "wrap", alignItems: "flex-start" }}>
-              <div style={{ maxWidth: 640 }}>
-                <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                  <h2 style={{ margin: 0, fontSize: "1.08rem" }}>{project.title}</h2>
-                  <Badge tone={project.status === "built" ? "good" : project.status === "building" ? "warn" : ""}>
-                    {STATUS_LABEL[project.status] ?? "Not started"}
+      {matches.length === 0 ? (
+        <Empty
+          title="No project matches yet"
+          body="Check a few skills first so we can match projects to what you actually need to prove."
+          cta={
+            <Link href="/assessment" className="btn btn-primary">
+              Check my skills
+            </Link>
+          }
+        />
+      ) : (
+        <div className="proj-grid">
+          {matches.map((project) => {
+            const shipped = project.status === "built" && Boolean(project.evidence_url);
+            return (
+              <Card key={project.id} className="proj-card">
+                <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                  <Badge tone={shipped ? "good" : project.status === "building" ? "warn" : ""}>
+                    {shipped ? "Shipped" : STATUS_LABEL[project.status] ?? "Not started"}
                   </Badge>
                   <Badge>Level {project.level}</Badge>
                   <Badge>~{project.est_hours} hrs</Badge>
                 </div>
-                <p className="small" style={{ margin: "0 0 10px", lineHeight: 1.55 }}>{project.brief}</p>
-                <p className="small muted" style={{ margin: "0 0 10px", lineHeight: 1.55 }}>
-                  <strong style={{ color: "var(--ink)" }}>Why this one: </strong>
-                  {project.rationale}
+
+                <h2 style={{ fontSize: 20, margin: "0 0 8px" }}>{project.title}</h2>
+                <p className="small muted" style={{ margin: "0 0 12px" }}>
+                  {project.brief}
                 </p>
 
-                <NoteBlock note={notes[project.id]} />
-
                 {project.closes.length > 0 ? (
-                  <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                    <span className="tiny muted">Closes:</span>
-                    {project.closes.map((skill) => (
-                      <span key={skill} className="badge badge-warn">{skill}</span>
-                    ))}
-                  </div>
-                ) : null}
-
-                {project.fallback ? (
-                  <p className="tiny muted" style={{ margin: "0 0 10px", lineHeight: 1.55 }}>
-                    <strong style={{ color: "var(--ink)" }}>Missing prerequisites? </strong>
-                    {project.fallback}
+                  <p className="small" style={{ margin: "0 0 12px" }}>
+                    <span className="muted">Closes: </span>
+                    {project.closes.join(", ")}
                   </p>
                 ) : null}
 
-                <details>
-                  <summary className="small" style={{ cursor: "pointer", color: "var(--accent)" }}>
-                    Starter checklist, deliverables &amp; how it is judged
-                  </summary>
-                  {project.checklist.length > 0 ? (
-                    <ol className="small muted" style={{ margin: "10px 0 0", paddingLeft: 18, lineHeight: 1.7 }}>
-                      {project.checklist.map((step) => (
-                        <li key={step}>{step}</li>
-                      ))}
-                    </ol>
-                  ) : null}
-                  <ul className="list-reset small muted" style={{ marginTop: 10, lineHeight: 1.6 }}>
-                    {project.deliverables.map((item) => (
-                      <li key={item}>• {item}</li>
-                    ))}
-                  </ul>
-                  <p className="tiny muted" style={{ marginTop: 8 }}>Rubric: {project.rubric.join(" · ")}</p>
-                  {project.judging ? <p className="tiny muted" style={{ marginTop: 4 }}>Judged by: {project.judging}</p> : null}
-                  <p className="tiny muted" style={{ marginTop: 4 }}>Portfolio blurb: {project.portfolio_blurb}</p>
-                </details>
-              </div>
+                <NoteBlock note={notes[project.id]} />
 
-              <div style={{ minWidth: 230, flex: "0 0 auto" }}>
-                <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>Gap impact</div>
-                <div className="kpi" style={{ margin: "6px 0 8px" }}>{project.closes.length > 0 ? "High" : "Medium"}</div>
-                <Meter value={Math.min(100, project.score * 10)} good={project.closes.length > 0} />
-                <div className="tiny muted" style={{ margin: "8px 0 12px" }}>
-                  {project.closes.length} of your gaps · ~{project.est_hours} hours to ship
-                </div>
-
-                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  {(["planned", "building"] as const).map((status) => (
-                    <form key={status} action={setProjectStatusAction}>
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <input type="hidden" name="status" value={status} />
-                      <SubmitButton
-                        className={`btn btn-sm ${project.status === status ? "btn-primary" : "btn-ghost"}`}
-                        pendingLabel="Saving…"
-                      >
-                        {STATUS_LABEL[status]}
-                      </SubmitButton>
-                    </form>
-                  ))}
-                </div>
-
-                {project.status === "built" && project.evidence_url ? (
+                {shipped ? (
                   <div style={{ marginTop: 12 }}>
-                    <Badge tone="good">Shipped with evidence</Badge>
-                    <p className="tiny" style={{ margin: "8px 0 0", lineHeight: 1.55 }}>
-                      <a href={project.evidence_url} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>
-                        {project.evidence_url.replace(/^https?:\/\//, "").slice(0, 40)}
-                      </a>
-                    </p>
-                    {project.reflection ? <p className="tiny muted" style={{ margin: "4px 0 0" }}>{project.reflection}</p> : null}
+                    <a href={project.evidence_url!} target="_blank" rel="noreferrer" className="small">
+                      {project.evidence_url!.replace(/^https?:\/\//, "").slice(0, 44)}
+                    </a>
+                    {project.reflection ? (
+                      <p className="small muted" style={{ margin: "4px 0 0" }}>
+                        {project.reflection}
+                      </p>
+                    ) : null}
                   </div>
-                ) : (
-                  <details style={{ marginTop: 12 }}>
-                    <summary className="small" style={{ cursor: "pointer", color: "var(--accent)" }}>
-                      Mark as Shipped
-                    </summary>
-                    <form action={setProjectStatusAction} className="stack" style={{ marginTop: 10 }}>
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <input type="hidden" name="status" value="built" />
-                      <label className="tiny muted" htmlFor={`url-${project.id}`}>GitHub or demo URL</label>
-                      <input
-                        id={`url-${project.id}`}
-                        className="input"
-                        type="url"
-                        name="evidenceUrl"
-                        required
-                        placeholder="https://github.com/you/project"
-                      />
-                      <label className="tiny muted" htmlFor={`note-${project.id}`}>One line: what did you build?</label>
-                      <input
-                        id={`note-${project.id}`}
-                        className="input"
-                        type="text"
-                        name="reflection"
-                        required
-                        minLength={10}
-                        placeholder="Built a task API with per-user auth and deployed it"
-                      />
-                      <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Saving…">
-                        Submit evidence
-                      </SubmitButton>
-                    </form>
-                  </details>
-                )}
-              </div>
-            </div>
-          </Card>
-        ))}
-        {matches.length === 0 ? (
-          <Empty
-            title="No project matches yet"
-            body="Add a few skills or run a gap analysis so we can match projects against what you actually need to prove."
-            cta={<Link href="/gap" className="btn btn-primary">Open gap analysis →</Link>}
-          />
-        ) : null}
-      </div>
+                ) : null}
 
-      <ExplainNotesButton
-        kind="project"
-        roleId={roleId}
-        label="Explain these projects with AI"
-        hint="Gap impact stays computed; the model explains how each project proves the gap is closed."
-      />
+                <details className="drawer" style={{ marginTop: 14 }}>
+                  <summary className="btn btn-ghost btn-sm">View details</summary>
+                  <div className="drawer-body">
+                    <p className="small" style={{ margin: "0 0 8px" }}>
+                      <strong>Why this one: </strong>
+                      {project.rationale}
+                    </p>
+                    {project.fallback ? (
+                      <p className="small muted" style={{ margin: "0 0 10px" }}>
+                        <strong style={{ color: "var(--ink)" }}>Missing prerequisites? </strong>
+                        {project.fallback}
+                      </p>
+                    ) : null}
+                    {project.checklist.length > 0 ? (
+                      <>
+                        <h3 className="small" style={{ margin: "12px 0 6px" }}>
+                          Starter checklist
+                        </h3>
+                        <ol className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+                          {project.checklist.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : null}
+                    <h3 className="small" style={{ margin: "12px 0 6px" }}>
+                      Deliverables
+                    </h3>
+                    <ul className="list-reset small muted" style={{ lineHeight: 1.6 }}>
+                      {project.deliverables.map((item) => (
+                        <li key={item}>• {item}</li>
+                      ))}
+                    </ul>
+                    <p className="small muted" style={{ marginTop: 10 }}>
+                      Judged on: {project.judging || project.rubric.join(" · ")}
+                    </p>
+                  </div>
+                </details>
 
-      <Card className="card-flat" style={{ marginTop: 18 }}>
-        <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>
-          Only a project marked <strong>Shipped</strong> with a working link and reflection counts toward the 15% project-evidence
-          part of your readiness score. Plan it and Building add no score — they are intentions, not evidence.
-        </p>
-      </Card>
+                <div className="proj-actions">
+                  {!shipped ? (
+                    <>
+                      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                        {(["planned", "building"] as const).map((status) => (
+                          <form key={status} action={setProjectStatusAction}>
+                            <input type="hidden" name="projectId" value={project.id} />
+                            <input type="hidden" name="status" value={status} />
+                            <SubmitButton
+                              className={`btn btn-sm ${project.status === status ? "btn-primary" : "btn-ghost"}`}
+                              pendingLabel="Saving…"
+                            >
+                              {STATUS_LABEL[status]}
+                            </SubmitButton>
+                          </form>
+                        ))}
+                      </div>
+
+                      <details className="drawer" style={{ marginTop: 10 }}>
+                        <summary className="btn btn-primary btn-sm">Mark as shipped</summary>
+                        <form action={setProjectStatusAction} className="stack-sm" style={{ marginTop: 12 }}>
+                          <input type="hidden" name="projectId" value={project.id} />
+                          <input type="hidden" name="status" value="built" />
+                          <label className="label" htmlFor={`url-${project.id}`}>
+                            GitHub or demo link
+                          </label>
+                          <input
+                            id={`url-${project.id}`}
+                            className="input"
+                            type="url"
+                            name="evidenceUrl"
+                            required
+                            placeholder="https://github.com/you/project"
+                          />
+                          <label className="label" htmlFor={`note-${project.id}`}>
+                            What did you build?
+                          </label>
+                          <input
+                            id={`note-${project.id}`}
+                            className="input"
+                            type="text"
+                            name="reflection"
+                            required
+                            minLength={10}
+                            placeholder="A task API with per-user auth, deployed live"
+                          />
+                          <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Saving…">
+                            Submit for review
+                          </SubmitButton>
+                        </form>
+                      </details>
+                    </>
+                  ) : (
+                    <p className="small muted" style={{ margin: 0 }}>
+                      This one counts toward your evidence score.
+                    </p>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <p className="small muted" style={{ marginTop: 20 }}>
+        Only a shipped project with a working link counts toward your evidence score. Planning and building show effort, not proof.
+      </p>
     </Shell>
   );
 }
