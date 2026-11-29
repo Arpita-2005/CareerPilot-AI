@@ -20,9 +20,9 @@ export default async function OnboardingPage() {
   return (
     <Shell user={user} active="/onboarding">
       <PageHead
-        eyebrow="Step 1 of 4"
+        eyebrow="Getting started"
         title="Tell us where you actually are"
-        lead="This profile drives every recommendation. Be honest about your hours — the roadmap is built around the time you really have, not an ideal week."
+        lead="This profile drives every recommendation. Be honest about your hours — the plan is built around the time you really have."
       />
 
       <Card className="card-flat" style={{ marginBottom: 16 }}>
@@ -30,8 +30,8 @@ export default async function OnboardingPage() {
           <div style={{ maxWidth: 520 }}>
             <h2 style={{ margin: "0 0 4px", fontSize: "1rem" }}>In a hurry?</h2>
             <p className="small muted" style={{ margin: 0 }}>
-              Save a realistic sample student — 3rd-year IT, AI and data interests, 8 hours a week — and jump straight to career
-              discovery. You can edit any of it later.
+              Load a realistic sample student — 3rd-year IT, AI and data interests, 8 hours a week — and go straight to career
+              discovery.
             </p>
           </div>
           <form action={demoPrefillAction}>

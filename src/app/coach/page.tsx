@@ -40,15 +40,9 @@ export default async function CoachPage() {
   return (
     <Shell user={user} active="/coach">
       <PageHead
-        eyebrow="Career coach"
+        eyebrow="Coach"
         title="Grounded in your own plan"
-        lead={
-          <>
-            The coach only sees your profile, gap analysis, roadmap and the curated resource catalogue — so it answers about
-            your situation instead of giving generic advice.{" "}
-            <Badge tone={isAIEnabled() ? "ai" : "rules"}>{isAIEnabled() ? aiProviderLabel() : "deterministic engine"}</Badge>
-          </>
-        }
+        lead="Answers use your profile, gaps and roadmap — not generic advice."
       />
 
       {!profile?.onboarded || (!gap && !roadmap) ? (
@@ -78,7 +72,7 @@ export default async function CoachPage() {
                   }}
                 >
                   <div className="spread" style={{ marginBottom: 6, gap: 10, flexWrap: "wrap" }}>
-                    <span className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>
+                    <span className="small muted">
                       {isUser ? "You" : "Coach"}
                     </span>
                     {isUser ? null : <AiTag generatedBy={message.generated_by} />}

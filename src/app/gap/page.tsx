@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots, AiTag } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, impactLabel, latestGap, learnedSkillIds, levelWord, readinessFor, resourcesForSkill } from "@/lib/engine";
 import { analyzeGapAction } from "@/lib/actions";
@@ -17,7 +17,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
   if (!profile?.target_role_id) {
     return (
       <Shell user={user} active="/gap">
-        <PageHead eyebrow="Step 4 of 4" title="Skill gap analysis" lead="What separates you from your target role." />
+        <PageHead eyebrow="Gaps" title="Skill gap analysis" lead="What separates you from your target role." />
         <Empty
           title="Choose a target role"
           body="Gap analysis measures you against one role's requirements, so it needs a target."
@@ -30,10 +30,10 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
   if (!gap) {
     return (
       <Shell user={user} active="/gap">
-        <PageHead eyebrow="Step 4 of 4" title="Skill gap analysis" lead="What separates you from your target role." />
+        <PageHead eyebrow="Gaps" title="Skill gap analysis" lead="What separates you from your target role." />
         <Empty
           title="No analysis yet"
-          body="We compare your scored and self-rated skills with every requirement of your target role, then rank the shortfall by prerequisite order and importance."
+          body="We compare your skills with every requirement of your target role, then rank what to fix first."
           cta={
             <form action={analyzeGapAction}>
               <SubmitButton pendingLabel="Analysing your gaps…">Analyse my gaps →</SubmitButton>
@@ -47,12 +47,10 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
   return (
     <Shell user={user} active="/gap">
       <PageHead
-        eyebrow="Step 4 of 4"
+        eyebrow="Gaps"
         title={`Gap analysis · ${gap.role.title}`}
         lead="Ranked by what actually blocks you: prerequisites first, then role importance."
       />
-
-      <StepDots steps={["Profile", "Discover", "Assess", "Roadmap"]} current={3} />
 
       {assessed ? (
         <Card className="card-flat" style={{ marginTop: 16, borderColor: "rgba(52,211,153,0.35)" }}>
@@ -67,19 +65,20 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
           <div>
             <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
               <AiTag generatedBy={gap.generated_by} />
-              <Badge tone="rules">scores computed by rules engine</Badge>
             </div>
             <p className="lead" style={{ margin: "0 0 8px", maxWidth: 620 }}>{gap.narrative}</p>
             <p className="tiny muted" style={{ margin: 0 }}>
-              Based on {gap.existing.length} satisfied requirements and {gap.gaps.length} gaps · updated{" "}
-              {new Date(gap.created_at).toLocaleString()}
+              Based on {gap.existing.length} met requirements and {gap.gaps.length} gaps · updated{" "}
+              {new Date(gap.created_at).toLocaleDateString()}
             </p>
           </div>
           <div style={{ minWidth: 210 }}>
-            <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>Role readiness</div>
+            <div className="small muted">Role readiness</div>
             <div className="kpi" style={{ margin: "6px 0 8px" }}>{gap.readiness}%</div>
             <Meter value={gap.readiness} good={gap.readiness >= 65} />
-            <div className="tiny muted" style={{ marginTop: 8 }}>Skill coverage {gap.coverage}%</div>
+            <div className="tiny muted" style={{ marginTop: 8 }}>
+              {gap.existing.length} of {gap.existing.length + gap.gaps.length} requirements met
+            </div>
           </div>
         </div>
       </Card>
@@ -104,7 +103,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
       <Card>
         <h2 style={{ margin: "0 0 4px", fontSize: "1.05rem" }}>Your gaps, prioritised</h2>
         <p className="small muted" style={{ margin: "0 0 16px" }}>
-          Priority 1 blocks the most other skills. Required level comes from the role definition.
+          Start at the top: the first gaps unblock the skills after them.
         </p>
         <div className="stack">
           {(await Promise.all(gap.gaps.map(async (item) => {

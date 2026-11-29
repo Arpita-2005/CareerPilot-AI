@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Shell, ErrorNote } from "@/components/ui";
 import { optionalUser } from "@/lib/session";
 import { demoAction, loginAction, signupAction } from "@/lib/actions";
-import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
@@ -78,15 +77,14 @@ export default async function LoginPage({
 
         <form action={demoAction} className="card card-flat stack-sm">
           <div className="row" style={{ gap: 8 }}>
-            <span className="badge badge-ai">Demo</span>
-            <strong style={{ fontSize: 14 }}>Explore with the pre-built student</strong>
+            <span className="badge badge-ai">Sample</span>
+            <strong style={{ fontSize: 14 }}>Try a sample student</strong>
           </div>
           <p className="small muted" style={{ margin: 0 }}>
-            <span className="mono">{DEMO_EMAIL}</span> / <span className="mono">{DEMO_PASSWORD}</span> — profile, assessments, gap
-            analysis, roadmap and projects already populated.
+            A 3rd-year student with assessments, gaps, a roadmap and projects already filled in.
           </p>
           <button className="btn btn-ghost btn-wide" type="submit">
-            Enter demo account →
+            Open the sample profile →
           </button>
         </form>
       </div>
