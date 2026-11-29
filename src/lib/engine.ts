@@ -814,7 +814,7 @@ export async function saveRoadmap(
         "INSERT INTO phases (id, roadmap_id, idx, title, week_start, week_end, focus, objective) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [phaseId, roadmapId, phase.idx, phase.title, phase.week_start, phase.week_end, phase.focus, phase.objective],
       );
-      phase.tasks.forEach(async (task, taskIdx) => {
+      for (const [taskIdx, task] of phase.tasks.entries()) {
         await run(
           `INSERT INTO tasks (id, roadmap_id, phase_id, idx, title, description, skill_id, est_hours, resource_title, resource_url, status)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'todo')`,
@@ -831,7 +831,7 @@ export async function saveRoadmap(
             task.resource_url,
           ],
         );
-      });
+      }
       await run("INSERT INTO milestones (id, roadmap_id, phase_id, title, criteria) VALUES (?, ?, ?, ?, ?)", [
         uid("ms"),
         roadmapId,

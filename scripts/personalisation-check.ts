@@ -200,12 +200,12 @@ const undecided = await makeStudent({
   ],
 });
 
-const a = evaluate(aiml, mlRole.id, 12);
-const b = evaluate(fullstack, webRole.id, 18);
+const a = await evaluate(aiml, mlRole.id, 12);
+const b = await evaluate(fullstack, webRole.id, 18);
 
 // The undecided student has no target role yet: the app recommends first, then plans.
 const undecidedTop = (await rankRoles(undecided))[0];
-const c = evaluate(undecided, undecidedTop.id, 8);
+const c = await evaluate(undecided, undecidedTop.id, 8);
 
 function report(label: string, target: string, outcome: Outcome): void {
   console.log(`\n${label}  (target: ${target})`);
