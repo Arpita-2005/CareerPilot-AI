@@ -37,16 +37,16 @@ export default async function ExportPage() {
     <Shell user={user} active="/export">
       <style>{PRINT_CSS}</style>
       <PageHead
-        eyebrow="Portable output"
+        eyebrow="Passport"
         title="My readiness passport"
-        lead="A one-page summary you can print, save as PDF and attach to an internship application or share with a mentor."
+        lead="A one-page summary you can print, save as PDF or share with a mentor."
         actions={<PrintButton />}
       />
 
       <Card style={{ marginBottom: 16 }}>
         <div className="spread" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div>
-            <p className="tiny mono muted" style={{ margin: 0, textTransform: "uppercase", letterSpacing: "0.12em" }}>
+            <p className="small muted" style={{ margin: 0 }}>
               Career development record
             </p>
             <h2 style={{ margin: "4px 0 2px", fontSize: "1.35rem" }}>{displayName(profile?.full_name, user.name)}</h2>
@@ -55,12 +55,12 @@ export default async function ExportPage() {
             </p>
           </div>
           <div style={{ textAlign: "right" }}>
-            <p className="tiny mono muted" style={{ margin: 0, textTransform: "uppercase", letterSpacing: "0.12em" }}>
+            <p className="small muted" style={{ margin: 0 }}>
               Readiness
             </p>
             <p style={{ margin: 0, fontSize: "2rem", fontWeight: 700, lineHeight: 1.1 }}>{score}%</p>
             <p className="tiny muted" style={{ margin: 0 }}>
-              rules-engine score
+              readiness score
             </p>
           </div>
         </div>
@@ -72,14 +72,14 @@ export default async function ExportPage() {
                 <span className="small">
                   {part.label} <span className="tiny muted">({Math.round(part.weight * 100)}% weight)</span>
                 </span>
-                <span className="small mono">{part.value}% → {part.points} pts</span>
+                <span className="small">{part.value}%</span>
               </div>
             ))}
           </div>
         ) : null}
         <p className="tiny muted" style={{ margin: "12px 0 0", lineHeight: 1.5 }}>
-          Readiness = 55% relevant skill coverage + 30% demonstrated proficiency + 15% shipped project evidence. Ticking a task
-          never changes this number; passing a quiz or shipping a project with a link does.
+          Readiness = 55% skills the role needs + 30% proven skill level + 15% shipped projects. Ticking a task never changes it;
+          passing a quiz or shipping a project with a link does.
         </p>
       </Card>
 
@@ -144,8 +144,7 @@ export default async function ExportPage() {
           </div>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
-            No shipped projects yet. Mark a project Shipped with a GitHub or live demo link and it appears here — and adds to your
-            15% evidence score.
+            No shipped projects yet. Mark a project Shipped with a GitHub or live demo link and it appears here.
           </p>
         )}
       </Card>

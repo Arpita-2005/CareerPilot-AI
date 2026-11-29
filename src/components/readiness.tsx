@@ -1,4 +1,4 @@
-import { Card, Badge, Meter } from "@/components/ui";
+import { Card, Meter } from "@/components/ui";
 import type { ReadinessBreakdown } from "@/lib/engine";
 
 /**
@@ -25,11 +25,9 @@ export function ReadinessCard({
         <h2 style={{ margin: 0, fontSize: "1.05rem" }}>
           Why you are {breakdown.readiness}% ready{roleTitle ? ` for ${roleTitle}` : ""}
         </h2>
-        <Badge tone="rules">rules engine · deterministic</Badge>
       </div>
       <p className="small muted" style={{ margin: "0 0 16px", lineHeight: 1.55 }}>
-        {earned} of 100 points earned from things you can prove. Numbers are computed by the scoring engine, never by the
-        language model.
+        {earned} of 100 points, earned from what you can prove.
       </p>
 
       {scored.map((part) => (
@@ -41,7 +39,7 @@ export function ReadinessCard({
                 · {Math.round(part.weight * 100)}% weight
               </span>
             </strong>
-            <span className="tiny mono muted">{part.points} pts</span>
+            <span className="tiny muted">{part.points} points</span>
           </div>
           <Meter value={part.value} good={part.value >= 60} />
           <p className="tiny muted" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>
@@ -54,7 +52,7 @@ export function ReadinessCard({
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.09)", paddingTop: 14, marginTop: 2 }}>
           <div className="spread" style={{ gap: 10, marginBottom: 2 }}>
             <strong style={{ fontSize: "0.9rem" }}>{momentum.label}</strong>
-            <span className="tiny mono muted">{momentum.value}% · 0 pts</span>
+            <span className="tiny muted">{momentum.value}% · not scored</span>
           </div>
           <Meter value={momentum.value} good={momentum.value >= 60} />
           <p className="tiny muted" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>

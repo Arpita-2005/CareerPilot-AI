@@ -43,8 +43,7 @@ export function NoteBlock({ note }: { note?: StoredNote }) {
   return (
     <div className="card card-flat" style={{ marginTop: 12, padding: 14 }}>
       <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-        <span className="badge badge-ai">AI explanation</span>
-        <span className="tiny mono muted">{note.model || "model"}</span>
+        <span className="badge badge-ai">✦ AI generated</span>
       </div>
       <p className="small" style={{ margin: "0 0 6px", lineHeight: 1.55 }}>
         {note.why}
