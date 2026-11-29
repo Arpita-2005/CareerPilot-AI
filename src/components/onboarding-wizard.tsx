@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { saveProfileAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
-import { OnboardArt } from "@/components/illustrations";
+import { WelcomeArt } from "@/components/illustrations";
 
 type Skill = { id: string; name: string; category: string };
 type Interest = { id: string; label: string };
@@ -61,7 +61,7 @@ export function OnboardingWizard({
       <section className={shown(0)} aria-hidden={step !== 0}>
         <div className="card">
           <div className="onboard-art">
-            <OnboardArt />
+            <WelcomeArt />
           </div>
           <h2 style={{ fontSize: 20, margin: "0 0 6px" }}>Who are you?</h2>
           <p className="small muted" style={{ margin: "0 0 16px" }}>
