@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { nowIso, one, run, uid } from "./db";
+import { hashPassword, verifyPassword } from "./password";
+
+export { hashPassword, verifyPassword };
 
 const COOKIE_NAME = "careerpilot_session";
 const SESSION_DAYS = 30;
@@ -11,21 +14,6 @@ export type SessionUser = {
   name: string;
   is_demo: number;
 };
-
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${hash}`;
-}
-
-export function verifyPassword(password: string, stored: string): boolean {
-  const [salt, hash] = stored.split(":");
-  if (!salt || !hash) return false;
-  const candidate = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(hash, "hex");
-  if (candidate.length !== expected.length) return false;
-  return crypto.timingSafeEqual(candidate, expected);
-}
 
 export async function createSession(userId: string): Promise<void> {
   const id = crypto.randomBytes(32).toString("hex");
