@@ -19,10 +19,19 @@ export async function GET() {
   let seedVersion: string | null = null;
   let counts: Record<string, number> = {};
   try {
-    const row = await one<{ skills: number; roles: number; users: number; seed: string | null }>(
+    const row = await one<{
+      skills: number;
+      roles: number;
+      users: number;
+      attempts: number;
+      roadmaps: number;
+      seed: string | null;
+    }>(
       `SELECT (SELECT count(*) FROM skills) AS skills,
               (SELECT count(*) FROM career_roles) AS roles,
               (SELECT count(*) FROM users) AS users,
+              (SELECT count(*) FROM attempts) AS attempts,
+              (SELECT count(*) FROM roadmaps) AS roadmaps,
               (SELECT value FROM meta WHERE key = 'seed_version') AS seed`,
     );
     seedVersion = row?.seed ?? null;
@@ -30,6 +39,8 @@ export async function GET() {
       skills: Number(row?.skills ?? 0),
       roles: Number(row?.roles ?? 0),
       users: Number(row?.users ?? 0),
+      attempts: Number(row?.attempts ?? 0),
+      roadmaps: Number(row?.roadmaps ?? 0),
     };
   } catch {
     // The meta table only exists once seeding has started; the status above is
