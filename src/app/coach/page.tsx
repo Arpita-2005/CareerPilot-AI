@@ -31,7 +31,7 @@ export default async function CoachPage() {
   const profile = getProfile(user.id);
   const gap = latestGap(user.id);
   const roadmap = getRoadmap(user.id);
-  const messages = all<CoachMessage>(
+  const messages = await all<CoachMessage>(
     "SELECT id, role, content, citations, generated_by, created_at FROM coach_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 20",
     [user.id],
   ).reverse();

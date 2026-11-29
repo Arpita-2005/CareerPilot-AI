@@ -18,7 +18,7 @@ export type SessionUser = {
 export async function createSession(userId: string): Promise<void> {
   const id = crypto.randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  run("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)", [id, userId, expires.toISOString()]);
+  await run("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)", [id, userId, expires.toISOString()]);
 
   const store = await cookies();
   store.set(COOKIE_NAME, id, {
@@ -33,7 +33,7 @@ export async function createSession(userId: string): Promise<void> {
 export async function destroySession(): Promise<void> {
   const store = await cookies();
   const id = store.get(COOKIE_NAME)?.value;
-  if (id) run("DELETE FROM sessions WHERE id = ?", [id]);
+  if (id) await run("DELETE FROM sessions WHERE id = ?", [id]);
   store.delete(COOKIE_NAME);
 }
 
@@ -42,7 +42,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const id = store.get(COOKIE_NAME)?.value;
   if (!id) return null;
 
-  const row = one<SessionUser & { expires_at: string }>(
+  const row = await one<SessionUser & { expires_at: string }>(
     `SELECT u.id, u.email, u.name, u.is_demo, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?`,
@@ -50,15 +50,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   );
   if (!row) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) {
-    run("DELETE FROM sessions WHERE id = ?", [id]);
+    await run("DELETE FROM sessions WHERE id = ?", [id]);
     return null;
   }
   return { id: row.id, email: row.email, name: row.name, is_demo: row.is_demo };
 }
 
-export function createUser(email: string, password: string, name: string, isDemo = false) {
+export async function createUser(email: string, password: string, name: string, isDemo = false) {
   const id = uid("usr");
-  run("INSERT INTO users (id, email, password_hash, name, is_demo, created_at) VALUES (?, ?, ?, ?, ?, ?)", [
+  await run("INSERT INTO users (id, email, password_hash, name, is_demo, created_at) VALUES (?, ?, ?, ?, ?, ?)", [
     id,
     email.toLowerCase().trim(),
     hashPassword(password),
@@ -66,7 +66,7 @@ export function createUser(email: string, password: string, name: string, isDemo
     isDemo ? 1 : 0,
     nowIso(),
   ]);
-  run(
+  await run(
     `INSERT INTO profiles (user_id, full_name, updated_at, public_slug)
      VALUES (?, ?, ?, ?)`,
     [id, name.trim() || email.split("@")[0], nowIso(), `student-${id.slice(-6)}`],
@@ -74,8 +74,8 @@ export function createUser(email: string, password: string, name: string, isDemo
   return id;
 }
 
-export function findUserByEmail(email: string) {
-  return one<{ id: string; password_hash: string; name: string }>("SELECT id, password_hash, name FROM users WHERE email = ?", [
+export async function findUserByEmail(email: string) {
+  return await one<{ id: string; password_hash: string; name: string }>("SELECT id, password_hash, name FROM users WHERE email = ?", [
     email.toLowerCase().trim(),
   ]);
 }

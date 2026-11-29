@@ -25,7 +25,7 @@ import {
  *
  * Idempotent: it only fills in what is missing, and it is called on demo sign-in.
  */
-export function ensureDemoJourney(userId: string): void {
+export async function ensureDemoJourney(userId: string): Promise<void> {
   const profile = getProfile(userId);
   const roleId = profile?.target_role_id;
   if (!profile || !roleId) return;
@@ -34,13 +34,13 @@ export function ensureDemoJourney(userId: string): void {
   // published (publicPassport requires passport_public = 1). Without this the
   // dashboard would link to a slug that 404s. Idempotent, so it also repairs
   // databases seeded before the flag was set.
-  run("UPDATE profiles SET passport_public = 1 WHERE user_id = ? AND public_slug IS NOT NULL", [userId]);
+  await run("UPDATE profiles SET passport_public = 1 WHERE user_id = ? AND public_slug IS NOT NULL", [userId]);
 
-  const attemptCount = one<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?", [userId])?.n ?? 0;
+  const attemptCount = await one<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?", [userId])?.n ?? 0;
   if (attemptCount === 0) {
     // Deliberately uneven scores: strong fundamentals, weak advanced topics.
     const ratios = [0.9, 0.75, 0.5, 0.85, 0.4, 0.65, 0.3, 0.8, 0.55, 0.7];
-    const skills = all<{ skill_id: string; total: number }>(
+    const skills = await all<{ skill_id: string; total: number }>(
       "SELECT skill_id, COUNT(*) AS total FROM assessment_items GROUP BY skill_id ORDER BY skill_id",
     );
     const results = skills.map((row, index) => {
@@ -68,7 +68,7 @@ export function ensureDemoJourney(userId: string): void {
 
     // A couple of finished tasks make progress tracking, milestones and the
     // public passport show real movement instead of zeros.
-    const firstTasks = all<{ id: string }>(
+    const firstTasks = await all<{ id: string }>(
       "SELECT id FROM tasks WHERE roadmap_id = ? ORDER BY idx LIMIT 3",
       [roadmapId],
     );

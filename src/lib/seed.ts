@@ -1097,27 +1097,27 @@ const DEMO_SKILLS: Array<[string, number]> = [
   ["ml_fundamentals", 1],
 ];
 
-function insertTaxonomy(): void {
+async function insertTaxonomy(): Promise<void> {
   for (const [id, name, category, description] of SKILLS) {
-    run("INSERT OR REPLACE INTO skills (id, name, category, description) VALUES (?, ?, ?, ?)", [id, name, category, description]);
+    await run("INSERT OR REPLACE INTO skills (id, name, category, description) VALUES (?, ?, ?, ?)", [id, name, category, description]);
   }
   for (const [skill, prereq] of PREREQS) {
-    run("INSERT OR IGNORE INTO skill_prereqs (skill_id, prereq_id) VALUES (?, ?)", [skill, prereq]);
+    await run("INSERT OR IGNORE INTO skill_prereqs (skill_id, prereq_id) VALUES (?, ?)", [skill, prereq]);
   }
   for (const role of ROLES) {
-    run(
+    await run(
       "INSERT OR REPLACE INTO career_roles (id, title, summary, day_in_life, salary_band, demand, interests, entry_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       [role.id, role.title, role.summary, role.day, role.salary, role.demand, role.interests, role.entry],
     );
     for (const [skill, importance, required, core] of role.skills) {
-      run(
+      await run(
         "INSERT OR REPLACE INTO role_skills (role_id, skill_id, importance, required_level, is_core) VALUES (?, ?, ?, ?, ?)",
         [role.id, skill, importance, required, core],
       );
     }
   }
   for (const project of PROJECTS) {
-    run(
+    await run(
       "INSERT OR REPLACE INTO projects (id, title, brief, level, skills, deliverables, rubric, est_hours, portfolio_blurb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         project.id,
@@ -1134,21 +1134,21 @@ function insertTaxonomy(): void {
   }
   for (let i = 0; i < RESOURCES.length; i += 1) {
     const resource = RESOURCES[i];
-    run(
+    await run(
       "INSERT OR REPLACE INTO resources (id, title, provider, url, type, skill_id, level, is_free) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
       [`res_${resource.skill}_${i}`, resource.title, resource.provider, resource.url, resource.type, resource.skill, resource.level],
     );
   }
   for (let i = 0; i < ITEMS.length; i += 1) {
     const item = ITEMS[i];
-    run(
+    await run(
       "INSERT OR REPLACE INTO assessment_items (id, skill_id, prompt, options, answer_index, explanation, difficulty) VALUES (?, ?, ?, ?, ?, ?, ?)",
       [`item_${item.skill}_${i}`, item.skill, item.prompt, JSON.stringify(item.options), item.answer, item.explanation, item.difficulty],
     );
   }
   for (let i = 0; i < INTERVIEW_QUESTIONS.length; i += 1) {
     const q = INTERVIEW_QUESTIONS[i];
-    run(
+    await run(
       "INSERT OR REPLACE INTO interview_questions (id, role_id, skill_id, type, prompt, rubric, level) VALUES (?, ?, ?, ?, ?, ?, ?)",
       [`iq_${q.role}_${i}`, q.role, q.skill, q.type, q.prompt, q.rubric, q.level],
     );
@@ -1158,19 +1158,19 @@ function insertTaxonomy(): void {
 export const DEMO_EMAIL = "demo@careerpilot.ai";
 export const DEMO_PASSWORD = "demo1234";
 
-function ensureDemoUser(): void {
-  const existing = one<{ id: string }>("SELECT id FROM users WHERE email = ?", [DEMO_EMAIL]);
+async function ensureDemoUser(): Promise<void> {
+  const existing = await one<{ id: string }>("SELECT id FROM users WHERE email = ?", [DEMO_EMAIL]);
   if (existing) return;
 
   const userId = uid("usr");
-  run("INSERT INTO users (id, email, password_hash, name, is_demo, created_at) VALUES (?, ?, ?, ?, 1, ?)", [
+  await run("INSERT INTO users (id, email, password_hash, name, is_demo, created_at) VALUES (?, ?, ?, ?, 1, ?)", [
     userId,
     DEMO_EMAIL,
     hashPassword(DEMO_PASSWORD),
     "Aarav Sharma",
     nowIso(),
   ]);
-  run(
+  await run(
     `INSERT INTO profiles (user_id, full_name, education_level, degree, field_of_study, year_of_study, weekly_hours, timeline_weeks, target_role_id, goal_status, onboarded, public_slug, passport_public, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, ?)`,
     [userId, "Aarav Sharma", "B.Tech", "Computer Science", "Computer Science & Engineering", 2, 10, 12, "ai_ml_engineer", "exploring", "aarav-demo", nowIso()],
@@ -1181,16 +1181,16 @@ function ensureDemoUser(): void {
     ["data", 0.8],
     ["math", 0.6],
   ] as Array<[string, number]>) {
-    run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, ?)", [userId, interest, weight]);
+    await run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, ?)", [userId, interest, weight]);
   }
   for (const [skill, rating] of DEMO_SKILLS) {
-    run(
+    await run(
       `INSERT OR REPLACE INTO profile_skills (user_id, skill_id, self_rating, assessed_level, evidence, effective_level, updated_at)
        VALUES (?, ?, ?, NULL, 0, ?, ?)`,
       [userId, skill, rating, rating, nowIso()],
     );
   }
-  run(
+  await run(
     "INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     [uid("ev"), userId, "profile_created", userId, "Created your CareerPilot profile", "{}", nowIso()],
   );
@@ -1198,18 +1198,18 @@ function ensureDemoUser(): void {
 
 let seededInProcess = false;
 
-export function ensureSeeded(): void {
+export async function ensureSeeded(): Promise<void> {
   if (seededInProcess) return;
-  run("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-  const flag = one<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'");
+  await run("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  const flag = await one<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'");
   if (flag?.value === SEED_VERSION) {
     seededInProcess = true;
     return;
   }
-  tx(() => {
-    insertTaxonomy();
-    ensureDemoUser();
-    run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', ?)", [SEED_VERSION]);
+  await tx(async () => {
+    await insertTaxonomy();
+    await ensureDemoUser();
+    await run("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_version', ?)", [SEED_VERSION]);
   });
   seededInProcess = true;
 }

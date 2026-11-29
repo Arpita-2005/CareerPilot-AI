@@ -45,7 +45,7 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
   }
 
   const questions = interviewQuestions(user.id, roleId, 6);
-  const history = all<PracticeRow>(
+  const history = await all<PracticeRow>(
     `SELECT p.id, p.answer, p.feedback, p.score, p.created_at, q.prompt
      FROM interview_practice p JOIN interview_questions q ON q.id = p.question_id
      WHERE p.user_id = ? ORDER BY p.created_at DESC LIMIT 5`,

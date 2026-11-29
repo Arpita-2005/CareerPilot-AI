@@ -33,8 +33,8 @@ function assert(ok: boolean, message: string): void {
 
 type RoleRef = { id: string; title: string; interests: string[] };
 
-function findRole(needle: string): RoleRef {
-  const row = one<{ id: string; title: string; interests: string }>(
+async function findRole(needle: string): Promise<RoleRef> {
+  const row = await one<{ id: string; title: string; interests: string }>(
     "SELECT id, title, interests FROM career_roles WHERE title LIKE ? ORDER BY title LIMIT 1",
     [`%${needle}%`],
   );
@@ -55,8 +55,8 @@ function findRole(needle: string): RoleRef {
   return { id: row.id, title: row.title, interests };
 }
 
-function requireSkill(skillId: string): string {
-  const row = one<{ id: string }>("SELECT id FROM skills WHERE id = ?", [skillId]);
+async function requireSkill(skillId: string): Promise<string> {
+  const row = await one<{ id: string }>("SELECT id FROM skills WHERE id = ?", [skillId]);
   if (!row) throw new Error(`Unknown skill id "${skillId}" — seed data changed`);
   return skillId;
 }
@@ -74,28 +74,28 @@ type Spec = {
   skills: Array<[string, number]>;
 };
 
-function makeStudent(spec: Spec): string {
+async function makeStudent(spec: Spec): Promise<string> {
   const id = `usr_p5_${spec.key}`;
   const now = new Date().toISOString();
 
   // Idempotent: rerunning the check rebuilds the same three students.
-  run("DELETE FROM gap_analyses WHERE user_id = ?", [id]);
-  run("DELETE FROM roadmaps WHERE user_id = ?", [id]);
-  run("DELETE FROM ai_notes WHERE user_id = ?", [id]);
-  run("DELETE FROM attempts WHERE user_id = ?", [id]);
-  run("DELETE FROM users WHERE id = ?", [id]);
+  await run("DELETE FROM gap_analyses WHERE user_id = ?", [id]);
+  await run("DELETE FROM roadmaps WHERE user_id = ?", [id]);
+  await run("DELETE FROM ai_notes WHERE user_id = ?", [id]);
+  await run("DELETE FROM attempts WHERE user_id = ?", [id]);
+  await run("DELETE FROM users WHERE id = ?", [id]);
 
-  run(
+  await run(
     "INSERT INTO users (id, email, password_hash, name, is_demo, created_at) VALUES (?, ?, ?, ?, 0, ?)",
     [id, `${spec.key}@phase5.local`, "not-a-real-login", spec.name, now],
   );
-  run("INSERT INTO profiles (user_id, full_name, updated_at, public_slug) VALUES (?, ?, ?, ?)", [
+  await run("INSERT INTO profiles (user_id, full_name, updated_at, public_slug) VALUES (?, ?, ?, ?)", [
     id,
     spec.name,
     now,
     `phase5-${spec.key}`,
   ]);
-  run(
+  await run(
     `UPDATE profiles
         SET degree = ?, field_of_study = ?, year_of_study = ?, weekly_hours = ?,
             timeline_weeks = 12, target_role_id = ?, goal_status = ?, onboarded = 1, updated_at = ?
@@ -104,10 +104,10 @@ function makeStudent(spec: Spec): string {
   );
 
   for (const interest of spec.interests) {
-    run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [id, interest]);
+    await run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [id, interest]);
   }
   for (const [skillId, rating] of spec.skills) {
-    upsertSkill(id, requireSkill(skillId), { self_rating: rating });
+    upsertSkill(id, await requireSkill(skillId), { self_rating: rating });
   }
   return id;
 }
@@ -146,10 +146,10 @@ function evaluate(userId: string, roleId: string, weeklyHours: number): Outcome 
   };
 }
 
-const mlRole = findRole("ML");
-const webRole = findRole("Full");
+const mlRole = await findRole("ML");
+const webRole = await findRole("Full");
 
-const aiml = makeStudent({
+const aiml = await makeStudent({
   key: "aiml",
   name: "AI/ML Aspirant",
   degree: "B.Tech",
@@ -166,7 +166,7 @@ const aiml = makeStudent({
   ],
 });
 
-const fullstack = makeStudent({
+const fullstack = await makeStudent({
   key: "fullstack",
   name: "Full Stack Aspirant",
   degree: "BCA",
@@ -184,7 +184,7 @@ const fullstack = makeStudent({
   ],
 });
 
-const undecided = makeStudent({
+const undecided = await makeStudent({
   key: "undecided",
   name: "Undecided Student",
   degree: "B.Sc",

@@ -91,7 +91,7 @@ export async function saveProfileAction(formData: FormData): Promise<void> {
   const interests = formData.getAll("interests").filter((value): value is string => typeof value === "string");
   const knownSkills = formData.getAll("known_skills").filter((value): value is string => typeof value === "string");
 
-  run(
+  await run(
     `UPDATE profiles SET
         full_name = ?, education_level = ?, degree = ?, field_of_study = ?, year_of_study = ?,
         weekly_hours = ?, timeline_weeks = ?, goal_status = ?, onboarded = 1, updated_at = ?
@@ -110,9 +110,9 @@ export async function saveProfileAction(formData: FormData): Promise<void> {
     ],
   );
 
-  run("DELETE FROM profile_interests WHERE user_id = ?", [user.id]);
+  await run("DELETE FROM profile_interests WHERE user_id = ?", [user.id]);
   for (const interest of interests) {
-    run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [user.id, interest]);
+    await run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [user.id, interest]);
   }
 
   // Self-ratings are the honest starting point before any assessment exists.
@@ -120,7 +120,7 @@ export async function saveProfileAction(formData: FormData): Promise<void> {
     upsertSkill(user.id, skillId, { self_rating: 3 });
   }
 
-  run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+  await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     uid("ev"),
     user.id,
     "profile_completed",
@@ -139,13 +139,13 @@ export async function selectRoleAction(formData: FormData): Promise<void> {
   const roleId = text(formData, "roleId");
   if (!roleId) redirect("/explore");
 
-  run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
-  run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+  await run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
+  await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     uid("ev"),
     user.id,
     "role_selected",
     roleId,
-    `Set target role: ${one<{ title: string }>("SELECT title FROM career_roles WHERE id = ?", [roleId])?.title ?? roleId}`,
+    `Set target role: ${await one<{ title: string }>("SELECT title FROM career_roles WHERE id = ?", [roleId])?.title ?? roleId}`,
     "{}",
     nowIso(),
   ]);
@@ -163,7 +163,7 @@ export async function analyzeGapAction(formData: FormData): Promise<void> {
   if (!roleId) redirect("/explore");
 
   if (roleId !== profile?.target_role_id) {
-    run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
+    await run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
   }
 
   const gap = buildGap(user.id, roleId);
@@ -188,7 +188,7 @@ export async function analyzeGapAction(formData: FormData): Promise<void> {
 
 export async function submitAssessmentAction(formData: FormData): Promise<void> {
   const user = await requireUser();
-  const items = all<{ id: string; skill_id: string; answer_index: number }>(
+  const items = await all<{ id: string; skill_id: string; answer_index: number }>(
     "SELECT id, skill_id, answer_index FROM assessment_items",
   );
 
@@ -267,7 +267,7 @@ export async function replanAction(formData: FormData): Promise<void> {
   const reason = text(formData, "reason", "Availability changed");
 
   const before = getRoadmap(user.id);
-  run("UPDATE profiles SET weekly_hours = ?, timeline_weeks = ?, updated_at = ? WHERE user_id = ?", [
+  await run("UPDATE profiles SET weekly_hours = ?, timeline_weeks = ?, updated_at = ? WHERE user_id = ?", [
     weeklyHours,
     timelineWeeks,
     nowIso(),
@@ -300,11 +300,11 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
   const status = text(formData, "status", "suggested");
   if (!projectId) redirect("/projects");
 
-  run("UPDATE project_recs SET status = ? WHERE user_id = ? AND project_id = ?", [status, user.id, projectId]);
+  await run("UPDATE project_recs SET status = ? WHERE user_id = ? AND project_id = ?", [status, user.id, projectId]);
 
   if (status === "built") {
-    const project = one<{ title: string; skills: string }>("SELECT title, skills FROM projects WHERE id = ?", [projectId]);
-    run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    const project = await one<{ title: string; skills: string }>("SELECT title, skills FROM projects WHERE id = ?", [projectId]);
+    await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
       uid("ev"),
       user.id,
       "project_built",
@@ -315,7 +315,7 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
     ]);
     if (project) {
       for (const skillId of JSON.parse(project.skills) as string[]) {
-        const row = one<{ evidence: number }>("SELECT evidence FROM profile_skills WHERE user_id = ? AND skill_id = ?", [
+        const row = await one<{ evidence: number }>("SELECT evidence FROM profile_skills WHERE user_id = ? AND skill_id = ?", [
           user.id,
           skillId,
         ]);
@@ -335,7 +335,7 @@ export async function askCoachAction(formData: FormData): Promise<void> {
   const question = text(formData, "question");
   if (!question) redirect("/coach");
 
-  run("INSERT INTO coach_messages (id, user_id, role, content, citations, generated_by, created_at) VALUES (?, ?, 'user', ?, '[]', 'user', ?)", [
+  await run("INSERT INTO coach_messages (id, user_id, role, content, citations, generated_by, created_at) VALUES (?, ?, 'user', ?, '[]', 'user', ?)", [
     uid("msg"),
     user.id,
     question.slice(0, 600),
@@ -344,7 +344,7 @@ export async function askCoachAction(formData: FormData): Promise<void> {
 
   const reply = await coachAnswer(user.id, question.slice(0, 600));
 
-  run("INSERT INTO coach_messages (id, user_id, role, content, citations, generated_by, created_at) VALUES (?, ?, 'assistant', ?, ?, ?, ?)", [
+  await run("INSERT INTO coach_messages (id, user_id, role, content, citations, generated_by, created_at) VALUES (?, ?, 'assistant', ?, ?, ?, ?)", [
     uid("msg"),
     user.id,
     reply.answer,
@@ -364,7 +364,7 @@ export async function practiceAnswerAction(formData: FormData): Promise<void> {
   const answer = text(formData, "answer");
   if (!questionId || answer.length < 10) redirect("/interview?error=short");
 
-  const question = one<{ id: string; prompt: string; rubric: string; skill_id: string }>(
+  const question = await one<{ id: string; prompt: string; rubric: string; skill_id: string }>(
     "SELECT id, prompt, rubric, skill_id FROM interview_questions WHERE id = ?",
     [questionId],
   );
@@ -372,7 +372,7 @@ export async function practiceAnswerAction(formData: FormData): Promise<void> {
 
   const feedback = await scoreInterviewAnswer(user.id, question.prompt, question.rubric, answer);
 
-  run("INSERT INTO interview_practice (id, user_id, question_id, answer, feedback, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+  await run("INSERT INTO interview_practice (id, user_id, question_id, answer, feedback, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     uid("iv"),
     user.id,
     questionId,
@@ -388,7 +388,7 @@ export async function practiceAnswerAction(formData: FormData): Promise<void> {
     nowIso(),
   ]);
 
-  run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+  await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     uid("ev"),
     user.id,
     "interview_practice",
@@ -415,7 +415,7 @@ export async function togglePassportAction(): Promise<void> {
   const user = await requireUser();
   const profile = getProfile(user.id);
   const slug = profile?.public_slug || `student-${user.id.slice(-6)}`;
-  run("UPDATE profiles SET public_slug = ?, passport_public = ?, updated_at = ? WHERE user_id = ?", [
+  await run("UPDATE profiles SET public_slug = ?, passport_public = ?, updated_at = ? WHERE user_id = ?", [
     slug,
     profile?.passport_public ? 0 : 1,
     nowIso(),

@@ -106,9 +106,9 @@ type RunLog = {
   model?: string;
 };
 
-function logRun(log: RunLog): void {
+async function logRun(log: RunLog): Promise<void> {
   try {
-    run(
+    await run(
       "INSERT INTO ai_runs (id, user_id, feature, provider, model, latency_ms, status, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         uid("ai"),
@@ -189,13 +189,13 @@ export async function generateJSON<T>(
     const outcome = await attemptModel(model, system, prompt, schema);
     if ("data" in outcome) {
       preferredModel = model;
-      logRun({ userId, feature, status: "ok", latencyMs: Date.now() - started, model });
+      await logRun({ userId, feature, status: "ok", latencyMs: Date.now() - started, model });
       return { data: outcome.data, model };
     }
     failures.push(outcome.error);
   }
 
-  logRun({
+  await logRun({
     userId,
     feature,
     status: failures.some((failure) => failure.includes("schema")) ? "fallback" : "error",
@@ -394,7 +394,7 @@ export async function coachAnswer(userId: string, question: string): Promise<Coa
     roadmap
       ? `Current roadmap phase: ${roadmap.phases.find((p) => p.tasks.some((t) => t.status !== "done"))?.title ?? "all phases done"}; ${roadmap.totals.done}/${roadmap.totals.tasks} tasks done.`
       : "No roadmap yet.",
-    `Resource catalog: ${all<{ title: string; provider: string; url: string }>("SELECT title, provider, url FROM resources LIMIT 24")
+    `Resource catalog: ${await all<{ title: string; provider: string; url: string }>("SELECT title, provider, url FROM resources LIMIT 24")
       .map((r) => `${r.title} (${r.provider})`)
       .join("; ")}`,
   ].join("\n");
@@ -547,8 +547,8 @@ Return JSON: {"score": number, "strengths": string[], "improvements": string[], 
   return { ...result.data, generated_by: "ai", model: result.model };
 }
 
-export function aiUsageSummary(userId: string) {
-  return all<{ feature: string; provider: string; model: string; status: string; latency_ms: number; created_at: string }>(
+export async function aiUsageSummary(userId: string) {
+  return await all<{ feature: string; provider: string; model: string; status: string; latency_ms: number; created_at: string }>(
     "SELECT feature, provider, model, status, latency_ms, created_at FROM ai_runs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10",
     [userId],
   );
@@ -656,11 +656,11 @@ ${items.map((item) => `${item.id} | ${item.title} | ${item.detail}`).join("\n")}
   return { notes, generated_by: "ai", model: result.model };
 }
 
-export function saveNotes(userId: string, kind: string, result: NotesResult): void {
-  tx(() => {
-    run("DELETE FROM ai_notes WHERE user_id = ? AND kind = ?", [userId, kind]);
+export async function saveNotes(userId: string, kind: string, result: NotesResult): Promise<void> {
+  await tx(async () => {
+    await run("DELETE FROM ai_notes WHERE user_id = ? AND kind = ?", [userId, kind]);
     for (const [refId, note] of Object.entries(result.notes)) {
-      run(
+      await run(
         "INSERT INTO ai_notes (id, user_id, kind, ref_id, why, proof, generated_by, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [uid("note"), userId, kind, refId, note.why, note.proof, result.generated_by, result.model, nowIso()],
       );
@@ -668,8 +668,8 @@ export function saveNotes(userId: string, kind: string, result: NotesResult): vo
   });
 }
 
-export function getNotes(userId: string, kind: string): Record<string, StoredNote> {
-  const rows = all<{ ref_id: string; why: string; proof: string; generated_by: string; model: string }>(
+export async function getNotes(userId: string, kind: string): Promise<Record<string, StoredNote>> {
+  const rows = await all<{ ref_id: string; why: string; proof: string; generated_by: string; model: string }>(
     "SELECT ref_id, why, proof, generated_by, model FROM ai_notes WHERE user_id = ? AND kind = ?",
     [userId, kind],
   );

@@ -22,7 +22,7 @@ const clip = (value: string | null | undefined, limit = 260): string =>
 async function main() {
   ensureSeeded();
 
-  const user = one<{ id: string }>("SELECT id FROM users WHERE email = ?", [DEMO_EMAIL]);
+  const user = await one<{ id: string }>("SELECT id FROM users WHERE email = ?", [DEMO_EMAIL]);
   if (!user) throw new Error("demo user was not seeded");
 
   const profile = getProfile(user.id);
@@ -71,7 +71,7 @@ async function main() {
 
   // Persisted run log ---------------------------------------------------------
   console.log("\n=== ai_runs (newest first)");
-  const runs = all<{
+  const runs = await all<{
     feature: string;
     status: string;
     error: string | null;
@@ -86,7 +86,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+await main().catch((error) => {
   console.error("FAILED:", error?.message ?? error);
   process.exit(1);
 });
