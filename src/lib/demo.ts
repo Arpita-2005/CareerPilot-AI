@@ -26,6 +26,27 @@ import {
  * Idempotent: it only fills in what is missing, and it is called on demo sign-in.
  */
 export async function ensureDemoJourney(userId: string): Promise<void> {
+  // Fast path. This runs on every demo sign-in, so it must not redo gap
+  // analysis, roadmap planning and task toggles for a student whose journey
+  // already exists: over the pooled Postgres connection that turned a single
+  // click into several seconds of waiting. One query decides whether anything
+  // is actually missing.
+  try {
+    const state = await one<{ complete: boolean }>(
+      `SELECT (
+         (SELECT count(*) FROM profiles WHERE user_id = ? AND target_role_id IS NOT NULL AND passport_public = 1) > 0
+         AND (SELECT count(*) FROM attempts WHERE user_id = ?) > 0
+         AND (SELECT count(*) FROM roadmaps WHERE user_id = ?) > 0
+       ) AS complete`,
+      [userId, userId, userId],
+    );
+    const complete = state?.complete === true || Number(state?.complete ?? 0) === 1;
+    if (complete) return;
+  } catch {
+    // An older database may not have every table yet: fall through to the full
+    // (idempotent) build rather than failing the sign-in.
+  }
+
   const profile = await getProfile(userId);
   const roleId = profile?.target_role_id;
   if (!profile || !roleId) return;
