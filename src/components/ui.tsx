@@ -1,17 +1,23 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { logoutAction } from "@/lib/actions";
 import { MobileNav } from "@/components/mobile-nav";
-import { UserMenu } from "@/components/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { EmptyArt } from "@/components/illustrations";
 
-/** Five destinations. Everything else lives behind the avatar menu. */
-const NAV = [
-  { href: "/dashboard", label: "Home" },
-  { href: "/roadmap", label: "My Plan" },
-  { href: "/assessment", label: "Skills" },
+/** The core journey: profile -> discover -> assess -> gaps -> roadmap. */
+const CORE_NAV = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/explore", label: "Explore" },
+  { href: "/assessment", label: "Assess" },
+  { href: "/gap", label: "Gaps" },
+  { href: "/roadmap", label: "Roadmap" },
+];
+
+/** Supporting sections, shown after a divider on desktop and behind "More" on phones. */
+const EXTRA_NAV = [
   { href: "/projects", label: "Projects" },
   { href: "/coach", label: "Coach" },
+  { href: "/interview", label: "Interview" },
 ];
 
 export function TopBar({ user, active }: { user?: { name: string } | null; active?: string }) {
@@ -19,20 +25,18 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
     <header className="topbar">
       <div className="topbar-inner">
         <Link href={user ? "/dashboard" : "/"} className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            C
-          </span>
-          CareerPilot AI
+          <span className="brand-mark">◈</span> CareerPilot <span className="gradient-text">AI</span>
         </Link>
 
         {user ? (
           <nav className="navlinks" aria-label="Main sections">
-            {NAV.map((item) => (
+            {CORE_NAV.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                // Every route is authenticated and reads the database; prefetching
-                // all of them on load starved the page the student was waiting for.
+                // Every route is authenticated and hits the database. Prefetching
+                // all eight on load fired eight concurrent server renders, which
+                // starved the page the student was actually waiting for.
                 prefetch={false}
                 className={`navlink${active === item.href ? " navlink-on" : ""}`}
                 aria-current={active === item.href ? "page" : undefined}
@@ -40,20 +44,39 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
                 {item.label}
               </Link>
             ))}
+            <span className="nav-div" aria-hidden="true" />
+            {EXTRA_NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={false}
+                className={`navlink navlink-extra${active === item.href ? " navlink-on" : ""}`}
+                aria-current={active === item.href ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
-        ) : (
-          <nav className="navlinks" aria-label="Account">
-            <Link href="/login" className="navlink" prefetch={false}>
-              Log in
-            </Link>
-            <Link href="/login?mode=signup" className="btn btn-primary btn-sm" prefetch={false}>
-              Get started
-            </Link>
-          </nav>
-        )}
+        ) : null}
 
-        <div className="row" style={{ gap: 8 }}>
-          {user ? <UserMenu name={user.name} /> : <ThemeToggle />}
+        <div className="row" style={{ gap: 10 }}>
+          <ThemeToggle />
+          {user ? (
+            <>
+              <span className="small muted" style={{ maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {user.name}
+              </span>
+              <form action={logoutAction}>
+                <button className="btn btn-ghost btn-sm" type="submit">
+                  Sign out
+                </button>
+              </form>
+            </>
+          ) : (
+            <Link href="/login" className="btn btn-primary btn-sm">
+              Start free
+            </Link>
+          )}
         </div>
       </div>
 
@@ -91,11 +114,11 @@ export function PageHead({
   actions?: ReactNode;
 }) {
   return (
-    <div className="spread" style={{ alignItems: "flex-end", marginBottom: 22, gap: 16 }}>
-      <div style={{ maxWidth: 640 }}>
-        {eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
-        <h1 style={{ marginBottom: lead ? 8 : 0 }}>{title}</h1>
-        {lead ? <p className="lead">{lead}</p> : null}
+    <div className="spread" style={{ alignItems: "flex-end", marginBottom: 22, gap: 18, flexWrap: "wrap" }}>
+      <div style={{ maxWidth: 720 }}>
+        {eyebrow ? <div className="tiny mono muted" style={{ letterSpacing: "0.14em", textTransform: "uppercase" }}>{eyebrow}</div> : null}
+        <h1 style={{ fontSize: "clamp(1.6rem, 3vw, 2.3rem)", margin: "6px 0 8px", lineHeight: 1.15 }}>{title}</h1>
+        {lead ? <p className="lead" style={{ margin: 0 }}>{lead}</p> : null}
       </div>
       {actions ? <div className="row" style={{ gap: 10 }}>{actions}</div> : null}
     </div>
@@ -125,7 +148,7 @@ export function Badge({ tone = "", children }: { tone?: "" | "ai" | "rules" | "g
 export function Meter({ value, max = 100, good = false }: { value: number; max?: number; good?: boolean }) {
   const pct = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
   return (
-    <div className={`bar${good ? " bar-fill-good" : ""}`}>
+    <div className={`bar${good || pct >= 70 ? " bar-fill-good" : pct >= 40 ? " bar-fill-warn" : ""}`}>
       <div className="bar-fill" style={{ width: `${pct}%` }} />
     </div>
   );
@@ -134,40 +157,35 @@ export function Meter({ value, max = 100, good = false }: { value: number; max?:
 export function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="kpi">
-      <div className="tile-label">{label}</div>
-      <div className="tile-value">{value}</div>
+      <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 700, margin: "6px 0 2px", lineHeight: 1.1 }}>{value}</div>
       {sub ? <div className="small muted">{sub}</div> : null}
     </div>
   );
 }
 
 /**
- * Provenance for AI-written text: one small sparkle with a tooltip. Scores come
- * from the scoring engine, so they carry no badge at all — the "How is this
- * calculated?" link on each page explains them once, in plain language.
+ * Shows whether the text came from the model or from the deterministic engine.
+ *
+ * The model name and endpoint deliberately stay out of student-facing UI; they
+ * live on /about and in the README so a student sees provenance, not plumbing.
  */
 export function AiTag({ generatedBy }: { generatedBy: string; model?: string }) {
-  if (generatedBy !== "ai") return null;
-  return (
-    <span className="badge badge-ai" title="AI-generated from your own profile, gaps and plan">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M12 2l1.9 5.6L19.5 9.5 13.9 11.4 12 17l-1.9-5.6L4.5 9.5l5.6-1.9z" />
-      </svg>
-      AI-generated
-    </span>
-  );
+  if (generatedBy === "ai") {
+    return (
+      <Badge tone="ai">
+        <span title="Written by the AI model from your own profile, gaps and roadmap. Scores stay rules-based.">✦ AI generated</span>
+      </Badge>
+    );
+  }
+  return <Badge tone="rules">⚙ Rules engine</Badge>;
 }
 
 export function Empty({ title, body, cta }: { title: string; body: string; cta?: ReactNode }) {
   return (
-    <div className="card center" style={{ padding: 36 }}>
-      <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
-        <EmptyArt />
-      </div>
-      <h3 style={{ marginBottom: 8 }}>{title}</h3>
-      <p className="muted" style={{ margin: "0 auto 18px", maxWidth: 420 }}>
-        {body}
-      </p>
+    <div className="card card-flat center" style={{ padding: 34 }}>
+      <h3 style={{ margin: "0 0 8px" }}>{title}</h3>
+      <p className="muted" style={{ margin: "0 auto 16px", maxWidth: 460 }}>{body}</p>
       {cta}
     </div>
   );
@@ -176,15 +194,18 @@ export function Empty({ title, body, cta }: { title: string; body: string; cta?:
 export function StepDots({ steps, current }: { steps: string[]; current: number }) {
   const step = Math.min(current + 1, steps.length);
   return (
-    <div className="row" style={{ gap: 12, marginBottom: 18 }}>
-      <span className="small" style={{ color: "var(--accent-text)", fontWeight: 600 }}>
+    <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+      <span
+        className="tiny mono"
+        style={{ color: "var(--accent)", textTransform: "none", letterSpacing: "0.01em", fontSize: 12.5 }}
+      >
         Step {step} of {steps.length}
       </span>
       <div className="step-dots" role="list" aria-label={`Journey progress: step ${step} of ${steps.length}`}>
         {steps.map((label, idx) => (
           <div key={label} className="row" style={{ gap: 6 }} role="listitem">
             <span className={`step-dot${idx <= current ? " step-dot-on" : ""}`} />
-            <span className="small muted">{label}</span>
+            <span className="tiny muted">{label}</span>
           </div>
         ))}
       </div>
@@ -201,9 +222,5 @@ export function ErrorNote({ code }: { code?: string }) {
     missing: "Fill in every required field.",
   };
   if (!code) return null;
-  return (
-    <div className="badge badge-bad" style={{ marginBottom: 12, width: "100%", padding: "10px 12px", borderRadius: 10 }}>
-      {messages[code] ?? "Something went wrong. Try again."}
-    </div>
-  );
+  return <div className="badge badge-bad" style={{ marginBottom: 12 }}>{messages[code] ?? "Something went wrong. Try again."}</div>;
 }

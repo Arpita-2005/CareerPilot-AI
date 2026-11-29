@@ -1,248 +1,279 @@
 import Link from "next/link";
-import { Shell, Card, Meter, Badge } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Meter, Kpi, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { displayName, getProfile, latestGap, progressStats, readinessFor } from "@/lib/engine";
-import { togglePassportAction, toggleTaskAction } from "@/lib/actions";
-import { activityStreak, todayPlan } from "@/lib/engagement";
-import { SubmitButton, TaskToggle } from "@/components/submit";
-import { ReadinessRing } from "@/components/ring";
+import { replanAction, togglePassportAction } from "@/lib/actions";
+import { activityStreak, interviewReadiness, paceStatus, todayPlan } from "@/lib/engagement";
+import { SubmitButton } from "@/components/submit";
+import { ReadinessCard } from "@/components/readiness";
 
 export const dynamic = "force-dynamic";
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 export default async function DashboardPage() {
   const user = await requireUser();
-  // Independent reads, run together so the page is not serialised behind the
-  // slowest query on a pooled connection.
-  const [profile, stats, gap, streak] = await Promise.all([
+  // These reads are independent of each other. Running them in parallel keeps
+  // the dashboard responsive on a pooled connection that is far from the app.
+  const [profile, stats, gap, streak, interview] = await Promise.all([
     getProfile(user.id),
     progressStats(user.id),
     latestGap(user.id),
     activityStreak(user.id),
+    interviewReadiness(user.id),
   ]);
   const readiness = gap && profile?.target_role_id ? await readinessFor(user.id, profile.target_role_id) : null;
   const roadmap = stats.roadmap;
   const today = todayPlan(roadmap);
-  const name = displayName(profile?.full_name, user.name);
-
-  const readySkills = gap ? gap.existing.length : 0;
-  const totalSkills = gap ? gap.existing.length + gap.gaps.length : 0;
-  const nextSkill = gap?.gaps[0]?.name;
-
-  const heroSentence = gap
-    ? `${readySkills} of ${totalSkills} skills ready.${nextSkill ? ` Next goal: ${nextSkill}.` : ""}`
-    : "Pick a role and we will measure exactly where you stand.";
-  const heroSupport = gap
-    ? today.tasks.length > 0
-      ? `${today.tasks.length} task${today.tasks.length > 1 ? "s" : ""} lined up for today — about ${today.minutes} minutes.`
-      : "Nothing scheduled today. Open your plan to see what comes next."
-    : "Two minutes of setup, then your first ranked career list.";
-
-  const primary = !profile?.onboarded
-    ? { href: "/onboarding", label: "Set up my profile" }
-    : !roadmap
-      ? { href: "/roadmap", label: "Build my plan" }
-      : { href: "/roadmap", label: "Open my plan" };
+  const pace = paceStatus(roadmap);
 
   const passportUrl = profile?.public_slug ? `/passport/${profile.public_slug}` : null;
 
   return (
     <Shell user={user} active="/dashboard">
+      <PageHead
+        eyebrow="Career command centre"
+        title={`Welcome back, ${displayName(profile?.full_name, user.name)}`}
+        lead={
+          gap
+            ? `Target: ${gap.role.title}. Readiness ${gap.readiness}% — the plan below is the shortest path from here.`
+            : "Start with discovery: pick a target role, then we can measure and plan."
+        }
+      />
+
       {!profile?.onboarded ? (
-        <div className="banner" style={{ marginBottom: 20 }}>
-          <div>
-            <strong>Finish setting up</strong>
-            <p className="small muted" style={{ margin: "2px 0 0" }}>
-              Degree, interests and the hours you can really study. Takes about two minutes.
-            </p>
-          </div>
-          <Link href="/onboarding" className="btn btn-primary btn-sm">
-            Start
-          </Link>
-        </div>
-      ) : null}
-
-      <div className="home-head">
-        <p className="home-greeting">
-          {greeting()}, {name}
-        </p>
-        <h1>
-          {gap ? (
-            <>
-              You&apos;re {Math.round(gap.readiness)}% ready for {gap.role.title}.
-            </>
-          ) : (
-            <>Let&apos;s find your direction.</>
-          )}
-        </h1>
-        <Link href="/explore" className="small" style={{ color: "var(--accent-text)" }} prefetch={false}>
-          Change career goal
-        </Link>
-      </div>
-
-      <Card className="hero">
-        <div className="hero-main">
-          <ReadinessRing value={gap?.readiness ?? 0} size={148} label="ready" />
-          <div>
-            <p className="hero-line">{heroSentence}</p>
-            <p className="small muted" style={{ margin: "6px 0 0" }}>
-              {heroSupport}
-            </p>
-          </div>
-        </div>
-        <Link href={primary.href} className="btn btn-primary">
-          {primary.label}
-        </Link>
-      </Card>
-
-      <Card>
-        <div className="spread" style={{ marginBottom: 8, gap: 10, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0 }}>Today</h2>
-          {today.tasks.length > 0 ? <span className="small muted">about {today.minutes} min</span> : null}
-        </div>
-
-        {today.tasks.length > 0 ? (
-          <div className="today-list">
-            {today.tasks.map((task) => (
-              <div key={task.id} className="task-row">
-                <form action={toggleTaskAction}>
-                  <input type="hidden" name="taskId" value={task.id} />
-                  <TaskToggle done={false} />
-                </form>
-                <div className="task-body">
-                  <Link href={`/roadmap#task-${task.id}`} className="task-name" prefetch={false}>
-                    {task.title}
-                  </Link>
-                  <div className="small muted">
-                    {task.est_hours} hour{task.est_hours === 1 ? "" : "s"} · {task.phase}
-                  </div>
-                </div>
-                <Link href={`/roadmap#task-${task.id}`} className="btn btn-ghost btn-sm" prefetch={false}>
-                  Start
-                </Link>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="small muted" style={{ margin: 0 }}>
-            {roadmap
-              ? "Every task in your plan is done. Run a fresh gap analysis to find the next tier."
-              : "Your plan appears here once you pick a role and generate a roadmap."}
-          </p>
-        )}
-      </Card>
-
-      <div className="grid-2 tiles">
-        <Card className="tile">
-          <div className="tile-label">Roadmap progress</div>
-          <div className="tile-value">{roadmap ? `${stats.completion}%` : "—"}</div>
-          {roadmap ? <Meter value={stats.completion} good={stats.completion >= 50} /> : null}
-          <span className="small muted">
-            {roadmap ? `${roadmap.totals.done} of ${roadmap.totals.tasks} tasks done` : "No plan yet"}
-          </span>
-        </Card>
-        <Card className="tile">
-          <div className="tile-label">Day streak</div>
-          <div className="tile-value">{streak.days}</div>
-          <span className="small muted">{streak.days > 0 ? "days in a row" : "finish a task to start one"}</span>
-        </Card>
-      </div>
-
-      <details className="accordion" style={{ marginBottom: 16 }}>
-        <summary>How is my score calculated?</summary>
-        <div className="accordion-body">
-          {readiness ? (
-            <div className="stack-sm">
-              {readiness.parts.map((part) => (
-                <div key={part.key}>
-                  <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
-                    <span className="small" style={{ fontWeight: 600 }}>
-                      {part.label}
-                      {part.scored ? ` · ${Math.round(part.weight * 100)}%` : " · not counted"}
-                    </span>
-                    <span className="small muted">{part.value}%</span>
-                  </div>
-                  <div style={{ margin: "6px 0" }}>
-                    <Meter value={part.value} good={part.value >= 65} />
-                  </div>
-                  <p className="small muted" style={{ margin: 0 }}>
-                    {part.note}
-                  </p>
-                </div>
-              ))}
+        <Card className="panel-hero" style={{ marginBottom: 16 }}>
+          <div className="spread" style={{ gap: 14, flexWrap: "wrap" }}>
+            <div>
+              <h2 style={{ margin: "0 0 6px", fontSize: "1.1rem" }}>Set up your profile</h2>
               <p className="small muted" style={{ margin: 0 }}>
-                Ticking a task never raises this score — only verified skills and shipped work with a link do.
+                Two minutes: degree, interests, and the hours you can realistically study each week.
               </p>
             </div>
-          ) : (
-            <p className="small muted" style={{ margin: 0 }}>
-              Pick a target role first. Your score is built from how much of the role you already cover, how well you
-              scored in assessments, and the projects you shipped with a public link.
-            </p>
-          )}
-        </div>
-      </details>
+            <Link href="/onboarding" className="btn btn-primary">Start onboarding →</Link>
+          </div>
+        </Card>
+      ) : null}
 
-      <details className="accordion" style={{ marginBottom: 16 }}>
-        <summary>View activity</summary>
-        <div className="accordion-body">
-          {stats.events.length === 0 ? (
-            <p className="small muted" style={{ margin: 0 }}>
-              Nothing yet. Finishing a task or an assessment shows up here.
-            </p>
-          ) : (
-            <div className="timeline">
-              {stats.events.slice(0, 8).map((event, index) => (
-                <div key={`${event.created_at}-${index}`} className="timeline-node">
-                  <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
-                    <span className="small">{event.label}</span>
-                    <span className="small muted">{new Date(event.created_at).toLocaleDateString()}</span>
-                  </div>
-                </div>
-              ))}
+      <div className="grid-4" style={{ marginBottom: 16 }}>
+        <Card className="card-flat">
+          <Kpi label="Role readiness" value={`${stats.readiness}%`} sub={gap ? gap.role.title : "no target yet"} />
+        </Card>
+        <Card className="card-flat">
+          <Kpi label="Roadmap" value={`${stats.completion}%`} sub={roadmap ? `${roadmap.totals.done}/${roadmap.totals.tasks} tasks` : "not generated"} />
+        </Card>
+        <Card className="card-flat">
+          <Kpi label="Skills tracked" value={stats.skills.length} sub={`${stats.assessments} assessment answers`} />
+        </Card>
+        <Card className="card-flat">
+          <Kpi label="Milestones" value={`${stats.milestonesDone}/${stats.milestonesTotal}`} sub="roadmap checkpoints" />
+        </Card>
+        <Card className="card-flat">
+          <Kpi
+            label="Day streak"
+            value={streak.days}
+            sub={streak.days > 0 ? "active days in a row" : "finish a task to start one"}
+          />
+        </Card>
+        <Card className="card-flat">
+          <Kpi
+            label="Interview readiness"
+            value={`${interview.percent}%`}
+            sub={interview.attempts > 0 ? `${interview.attempts} answers · best ${interview.best}/5` : "no practice yet"}
+          />
+        </Card>
+      </div>
+
+      {pace.behind && roadmap ? (
+        <Card className="card-flat" style={{ marginBottom: 16, borderColor: "rgba(251,191,36,0.45)" }}>
+          <div className="row" style={{ gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+            <Badge tone="warn">Behind schedule</Badge>
+            <strong style={{ fontSize: "0.95rem" }}>About {pace.shortfallHours} hours behind your own pace</strong>
+          </div>
+          <p className="small muted" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
+            You planned {roadmap.weekly_hours}h a week and have finished {pace.doneHours}h of the ~{pace.expectedHours}h expected by
+            now. At these hours the rest needs about {pace.weeksNeeded} weeks. One tap re-plans it — nothing you finished is lost.
+          </p>
+          <form action={replanAction} className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <input type="hidden" name="weekly_hours" value={roadmap.weekly_hours} />
+            <input type="hidden" name="timeline_weeks" value={Math.max(roadmap.timeline_weeks, pace.weeksNeeded)} />
+            <input type="hidden" name="reason" value="Behind schedule — extend the timeline to match my real pace" />
+            <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Re-planning…">
+              Re-plan my plan →
+            </SubmitButton>
+          </form>
+        </Card>
+      ) : null}
+
+      <div className="grid-2" style={{ alignItems: "start" }}>
+        <div className="stack">
+          <Card>
+            <div className="spread" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
+              <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Today</h2>
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                {streak.days > 0 ? <Badge tone="good">{streak.days}-day streak</Badge> : null}
+                {today.tasks.length > 0 ? <Badge>{today.minutes} min</Badge> : null}
+              </div>
             </div>
-          )}
-        </div>
-      </details>
-
-      <Card>
-        <div className="spread" style={{ gap: 14, flexWrap: "wrap" }}>
-          <div style={{ maxWidth: 520 }}>
-            <h2 style={{ margin: "0 0 4px" }}>Career passport</h2>
-            <p className="small muted" style={{ margin: 0 }}>
-              A read-only page with your verified skills, plan progress and shipped projects — a link you can put on a
-              résumé.
-            </p>
-          </div>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            {passportUrl ? (
+            {today.tasks.length > 0 ? (
               <>
-                <Badge tone={profile?.passport_public ? "good" : "warn"}>
-                  {profile?.passport_public ? "Public" : "Private"}
-                </Badge>
-                {profile?.passport_public ? (
-                  <Link href={passportUrl} className="btn btn-ghost btn-sm" prefetch={false}>
-                    View
-                  </Link>
+                <p className="small muted" style={{ margin: "0 0 10px" }}>
+                  {today.tasks.length} task{today.tasks.length > 1 ? "s" : ""} — about {today.minutes} minutes. Start with the first.
+                </p>
+                <div className="stack-sm">
+                  {today.tasks.map((task) => (
+                    <div key={task.id} className="card card-flat" style={{ padding: 12 }}>
+                      <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <span className="tiny mono muted">
+                            {task.phase} · {task.est_hours}h
+                          </span>
+                          <strong style={{ display: "block", fontSize: "0.95rem", marginTop: 2 }}>{task.title}</strong>
+                        </div>
+                        <Link href={`/roadmap#task-${task.id}`} className="btn btn-primary btn-sm">
+                          Start →
+                        </Link>
+                      </div>
+                      <p className="small muted" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>{task.description}</p>
+                      {task.resource_url ? (
+                        <a
+                          className="tiny"
+                          href={task.resource_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ color: "var(--accent)", display: "inline-block", marginTop: 6 }}
+                        >
+                          {task.resource_title || "Open resource"} ↗
+                        </a>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+                {today.remaining > today.tasks.length ? (
+                  <p className="tiny muted" style={{ margin: "10px 0 0" }}>
+                    {today.remaining - today.tasks.length} more tasks after these.{" "}
+                    <Link href="/roadmap" style={{ color: "var(--accent)" }}>
+                      See the full plan →
+                    </Link>
+                  </p>
                 ) : null}
-                <form action={togglePassportAction}>
-                  <SubmitButton className="btn btn-ghost btn-sm" pendingLabel="Saving…">
-                    {profile?.passport_public ? "Make private" : "Make public"}
-                  </SubmitButton>
-                </form>
               </>
+            ) : roadmap ? (
+              <p className="small" style={{ margin: 0, color: "var(--good)" }}>
+                Every task in your current roadmap is complete. Re-run your gap analysis to find the next tier.
+              </p>
             ) : (
-              <span className="small muted">Available after onboarding.</span>
+              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                <Link href={profile?.target_role_id ? "/gap" : "/explore"} className="btn btn-primary btn-sm">
+                  {profile?.target_role_id ? "Run gap analysis →" : "Discover roles →"}
+                </Link>
+                <Link href="/assessment" className="btn btn-ghost btn-sm">Take assessment</Link>
+              </div>
             )}
-          </div>
+            <div className="divider" />
+            <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
+              <span className="tiny muted">
+                {pace.behind
+                  ? `${pace.shortfallHours}h behind the pace you set (${pace.doneHours}h done of ~${pace.expectedHours}h expected).`
+                  : "On track for the hours you committed."}
+              </span>
+              <Link href="/roadmap#checkin" className="btn btn-ghost btn-sm">
+                Weekly check-in (2 min) →
+              </Link>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="spread" style={{ marginBottom: 12 }}>
+              <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Recent progress</h2>
+              <Link
+                href={profile?.public_slug ? `/passport/${profile.public_slug}` : "/onboarding"}
+                className="tiny"
+                style={{ color: "var(--accent)" }}
+              >
+                passport
+              </Link>
+            </div>
+            {stats.events.length === 0 ? (
+              <p className="small muted" style={{ margin: 0 }}>No activity yet — completing a task or assessment will show up here.</p>
+            ) : (
+              <div className="timeline">
+                {stats.events.slice(0, 6).map((event, index) => (
+                  <div key={`${event.created_at}-${index}`} className="timeline-node">
+                    <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
+                      <span className="small">{event.label}</span>
+                      <span className="tiny muted">{new Date(event.created_at).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
         </div>
-      </Card>
+
+        <div className="stack">
+          {gap ? (
+            <Card>
+              <div className="spread" style={{ marginBottom: 10 }}>
+                <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Readiness</h2>
+                <AiTag generatedBy={gap.generated_by} />
+              </div>
+              <Meter value={gap.readiness} good={gap.readiness >= 65} />
+              <p className="small muted" style={{ margin: "10px 0 0" }}>{gap.identified_gap}</p>
+              <div className="row" style={{ gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                <Link href="/gap" className="btn btn-ghost btn-sm">Full gap analysis →</Link>
+              </div>
+            </Card>
+          ) : null}
+
+          {readiness ? (
+            <ReadinessCard breakdown={readiness} roleTitle={gap?.role.title ?? "your target role"} />
+          ) : null}
+
+          <Card>
+            <h2 style={{ margin: "0 0 6px", fontSize: "1.02rem" }}>Career passport</h2>
+            <p className="small muted" style={{ margin: "0 0 12px" }}>
+              A public page showing verified skills, roadmap progress and shipped projects — the artefact you can paste into an
+              application.
+            </p>
+            {profile?.public_slug ? (
+              <div className="stack-sm">
+                {profile.passport_public ? (
+                  <Link href={`/passport/${profile.public_slug}`} className="small" style={{ color: "var(--accent)" }}>
+                    /passport/{profile.public_slug} ↗
+                  </Link>
+                ) : (
+                  <p className="small muted" style={{ margin: 0 }}>
+                    Private — make it public to get a shareable link.
+                  </p>
+                )}
+                <div className="row" style={{ gap: 8 }}>
+                  <form action={togglePassportAction}>
+                    <SubmitButton className="btn btn-ghost btn-sm" pendingLabel="Saving…">
+                      {profile.passport_public ? "Make private" : "Make public"}
+                    </SubmitButton>
+                  </form>
+                  <Badge tone={profile.passport_public ? "good" : "warn"}>
+                    {profile.passport_public ? "public" : "private"}
+                  </Badge>
+                </div>
+              </div>
+            ) : (
+              <p className="small muted" style={{ margin: 0 }}>
+                Complete onboarding to create your passport link.
+              </p>
+            )}
+          </Card>
+
+          <Card>
+            <h2 style={{ margin: "0 0 10px", fontSize: "1.02rem" }}>Quick links</h2>
+            <div className="stack-sm">
+              <Link href="/assessment" className="small">→ Verify another skill</Link>
+              <Link href="/projects" className="small">→ Find a gap-closing project</Link>
+              <Link href="/coach" className="small">→ Ask the career coach</Link>
+              <Link href="/interview" className="small">→ Practise an interview question</Link>
+            </div>
+          </Card>
+        </div>
+      </div>
     </Shell>
   );
 }

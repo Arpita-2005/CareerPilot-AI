@@ -5,72 +5,89 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * Mobile navigation: five destinations with an icon and a label each, so the
- * core path is reachable with a thumb. Portalled into <body> because the sticky
- * header uses backdrop-filter, which would otherwise become the containing block
- * for position:fixed and park the bar over the header itself.
+ * Mobile navigation: a fixed bottom bar with the four core-journey steps plus a
+ * "More" sheet for the extras. The old horizontally scrolling row of eight tabs
+ * forced a sideways swipe on a phone, so the core path now stays visible and the
+ * secondary sections live one tap away.
  */
-const ITEMS = [
-  {
-    href: "/dashboard",
-    label: "Home",
-    icon: (
-      <path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5" />
-    ),
-  },
-  {
-    href: "/roadmap",
-    label: "My Plan",
-    icon: <path d="M4 5h16M4 12h16M4 19h10" />,
-  },
-  {
-    href: "/assessment",
-    label: "Skills",
-    icon: <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" />,
-  },
-  {
-    href: "/projects",
-    label: "Projects",
-    icon: <path d="M3 7h6l2 2h10v10H3z" />,
-  },
-  {
-    href: "/coach",
-    label: "Coach",
-    icon: <path d="M4 5h16v11H9l-5 4z" />,
-  },
+const CORE = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/explore", label: "Explore" },
+  { href: "/assessment", label: "Assess" },
+  { href: "/gap", label: "Gaps" },
+  { href: "/roadmap", label: "Roadmap" },
+];
+
+const EXTRA = [
+  { href: "/projects", label: "Projects" },
+  { href: "/coach", label: "Coach" },
+  { href: "/interview", label: "Interview" },
+  { href: "/export", label: "Passport" },
+  { href: "/about", label: "About" },
 ];
 
 export function MobileNav({ active }: { active?: string }) {
+  const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const extraActive = EXTRA.some((item) => item.href === active);
+
   useEffect(() => setMounted(true), []);
+
+  // Portalled into <body>: the bar is rendered inside the blurred sticky header,
+  // which is the containing block for position:fixed, so left un-portalled it
+  // would sit at the header's bottom edge and cover the header's own controls.
   if (!mounted) return null;
 
   return createPortal(
-    <nav className="bottomnav" aria-label="Main sections">
-      {ITEMS.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className={`bottomnav-item${active === item.href ? " bottomnav-on" : ""}`}
-          aria-current={active === item.href ? "page" : undefined}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+    <>
+      <nav className="bottomnav" aria-label="Main sections">
+        {CORE.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`bottomnav-item${active === item.href ? " bottomnav-on" : ""}`}
+            aria-current={active === item.href ? "page" : undefined}
           >
-            {item.icon}
-          </svg>
-          <span>{item.label}</span>
-        </Link>
-      ))}
-    </nav>,
+            {item.label}
+          </Link>
+        ))}
+        <button
+          type="button"
+          className={`bottomnav-item${extraActive || open ? " bottomnav-on" : ""}`}
+          aria-expanded={open}
+          aria-controls="more-sections"
+          onClick={() => setOpen((value) => !value)}
+        >
+          More
+        </button>
+      </nav>
+
+      {open ? (
+        <div className="sheet-backdrop" role="presentation" onClick={() => setOpen(false)}>
+          <div
+            className="sheet"
+            id="more-sections"
+            role="dialog"
+            aria-modal="true"
+            aria-label="More sections"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="sheet-head">
+              <span className="tiny mono">More sections</span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </div>
+            {EXTRA.map((item) => (
+              <Link key={item.href} href={item.href} className="sheet-item" onClick={() => setOpen(false)}>
+                {item.label}
+                <span aria-hidden="true">→</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>,
     document.body,
   );
 }
