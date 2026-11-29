@@ -138,7 +138,7 @@ async function chat(model: string, system: string, user: string, jsonMode: boole
     body: JSON.stringify({
       model,
       temperature: 0.3,
-      max_tokens: 1200,
+      max_tokens: 2000,
       ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
       messages: [
         { role: "system", content: system },
@@ -557,14 +557,28 @@ export function aiUsageSummary(userId: string) {
 
 /* -------------------------------------------- match & activity explanations */
 
+const noteEntry = z.object({
+  id: z.string().min(1).max(80),
+  why: z.string().min(8).max(420),
+  proof: z.string().max(280).default(""),
+});
+
+/**
+ * Models drift on field naming and occasionally leave the proof empty. Normalise
+ * the common aliases instead of discarding an otherwise useful explanation.
+ */
 const notesSchema = z.object({
   notes: z
     .array(
-      z.object({
-        id: z.string().min(1).max(80),
-        why: z.string().min(20).max(420),
-        proof: z.string().min(10).max(280),
-      }),
+      z.preprocess((raw) => {
+        if (!raw || typeof raw !== "object") return raw;
+        const entry = raw as Record<string, unknown>;
+        return {
+          id: entry.id ?? entry.project_id ?? entry.role_id ?? entry.title,
+          why: entry.why ?? entry.reason ?? entry.explanation ?? entry.why_it_fits,
+          proof: entry.proof ?? entry.evidence ?? entry.proof_they_have ?? "",
+        };
+      }, noteEntry),
     )
     .min(1)
     .max(8),
