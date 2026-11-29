@@ -373,6 +373,71 @@ ${phases
 
 /* ------------------------------------------------------------------- coach */
 
+/* ------------------------------------------------------- check-in summary */
+
+const checkinSchema = z.object({
+  summary: z.string().min(20).max(700),
+});
+
+export type CheckinContext = {
+  roleTitle: string;
+  readiness: number;
+  hoursBefore: number;
+  hoursAfter: number;
+  weeksBefore: number;
+  weeksAfter: number;
+  finished: string;
+  blocked: string;
+  changed: string[];
+};
+
+/**
+ * Explains a weekly check-in re-plan in plain language. The planner has already
+ * moved the work; the model only explains what changed and why, so a failed call
+ * costs a sentence, never the student's plan.
+ */
+export async function explainCheckin(
+  userId: string,
+  ctx: CheckinContext,
+): Promise<{ summary: string; generated_by: string; model: string }> {
+  const hoursShift =
+    ctx.hoursAfter === ctx.hoursBefore
+      ? `Your plan still assumes ${ctx.hoursAfter} hours a week`
+      : `Your plan now assumes ${ctx.hoursAfter} hours a week instead of ${ctx.hoursBefore}`;
+  const weekShift =
+    ctx.weeksAfter === ctx.weeksBefore
+      ? `over the same ${ctx.weeksAfter} weeks`
+      : `spread over ${ctx.weeksAfter} weeks instead of ${ctx.weeksBefore}`;
+  const changedText = ctx.changed.slice(0, 2).join("; ");
+  const fallback = {
+    summary: `${hoursShift}, ${weekShift}.${changedText ? ` Main change: ${changedText}.` : ""}${
+      ctx.blocked ? ` I kept the lighter tasks first because you mentioned: ${ctx.blocked.slice(0, 120)}.` : ""
+    } Everything you already finished still counts toward ${ctx.roleTitle}.`,
+    generated_by: "rules",
+    model: "",
+  };
+  if (!isAIEnabled()) return fallback;
+
+  const result = await generateJSON(
+    "checkin_summary",
+    checkinSchema,
+    `You are CareerPilot AI, a calm mentor for technology students in India.
+You are given a weekly check-in and a re-plan that ALREADY happened. Never invent tasks, scores or resources.
+Write 2-3 short sentences in plain English, no jargon, no markdown, no lists. Address the student as "you".
+Say what changed in their plan and why, refer to their blocker or finished work if given, and state that completed work is kept.
+Return JSON: {"summary": string}`,
+    `Target role: ${ctx.roleTitle}. Readiness: ${ctx.readiness}/100 (rules engine, unchanged by clicks).
+Hours per week: ${ctx.hoursBefore} -> ${ctx.hoursAfter}. Weeks: ${ctx.weeksBefore} -> ${ctx.weeksAfter}.
+Student finished: ${ctx.finished || "nothing reported"}.
+Student was blocked by: ${ctx.blocked || "nothing reported"}.
+Plan changes: ${ctx.changed.slice(0, 6).join("; ") || "tasks re-sequenced to the new weekly hours"}.`,
+    userId,
+  );
+
+  if (!result) return fallback;
+  return { summary: result.data.summary, generated_by: "ai", model: result.model };
+}
+
 export type CoachReply = { answer: string; citations: string[]; generated_by: string; model: string };
 
 /**
