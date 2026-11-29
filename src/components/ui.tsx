@@ -98,6 +98,33 @@ export function Shell({
     <>
       <TopBar user={user} active={active} />
       <main className="page fade-in">{children}</main>
+      <footer style={{ borderTop: "1px solid var(--border)", marginTop: 56 }}>
+        <div
+          style={{
+            maxWidth: 960,
+            margin: "0 auto",
+            padding: "20px 20px 34px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 14,
+            flexWrap: "wrap",
+          }}
+        >
+          <Link href="/" className="brand" style={{ fontSize: "0.95rem" }}>
+            <span className="brand-mark">◈</span> CareerPilot <span className="gradient-text">AI</span>
+          </Link>
+          <div className="row" style={{ gap: 18, flexWrap: "wrap" }}>
+            <Link href="/about" className="small">
+              About
+            </Link>
+            <Link href="/about#privacy" className="small">
+              Privacy
+            </Link>
+            <span className="small muted">Built for students in India</span>
+          </div>
+        </div>
+      </footer>
     </>
   );
 }
@@ -116,7 +143,7 @@ export function PageHead({
   return (
     <div className="spread" style={{ alignItems: "flex-end", marginBottom: 22, gap: 18, flexWrap: "wrap" }}>
       <div style={{ maxWidth: 720 }}>
-        {eyebrow ? <div className="tiny mono muted" style={{ letterSpacing: "0.14em", textTransform: "uppercase" }}>{eyebrow}</div> : null}
+        {eyebrow ? <div className="small muted" style={{ fontWeight: 600 }}>{eyebrow}</div> : null}
         <h1 style={{ fontSize: "clamp(1.6rem, 3vw, 2.3rem)", margin: "6px 0 8px", lineHeight: 1.15 }}>{title}</h1>
         {lead ? <p className="lead" style={{ margin: 0 }}>{lead}</p> : null}
       </div>
@@ -157,7 +184,7 @@ export function Meter({ value, max = 100, good = false }: { value: number; max?:
 export function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="kpi">
-      <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>{label}</div>
+      <div className="small muted">{label}</div>
       <div style={{ fontSize: 26, fontWeight: 700, margin: "6px 0 2px", lineHeight: 1.1 }}>{value}</div>
       {sub ? <div className="small muted">{sub}</div> : null}
     </div>
@@ -165,20 +192,16 @@ export function Kpi({ label, value, sub }: { label: string; value: ReactNode; su
 }
 
 /**
- * Shows whether the text came from the model or from the deterministic engine.
- *
- * The model name and endpoint deliberately stay out of student-facing UI; they
- * live on /about and in the README so a student sees provenance, not plumbing.
+ * Marks text the model wrote. Calculated numbers need no badge: each page
+ * explains them once under "How is this calculated?".
  */
 export function AiTag({ generatedBy }: { generatedBy: string; model?: string }) {
-  if (generatedBy === "ai") {
-    return (
-      <Badge tone="ai">
-        <span title="Written by the AI model from your own profile, gaps and roadmap. Scores stay rules-based.">✦ AI generated</span>
-      </Badge>
-    );
-  }
-  return <Badge tone="rules">⚙ Rules engine</Badge>;
+  if (generatedBy !== "ai") return null;
+  return (
+    <Badge tone="ai">
+      <span title="AI-generated from your profile, gaps and roadmap.">✦ AI generated</span>
+    </Badge>
+  );
 }
 
 export function Empty({ title, body, cta }: { title: string; body: string; cta?: ReactNode }) {
@@ -187,28 +210,6 @@ export function Empty({ title, body, cta }: { title: string; body: string; cta?:
       <h3 style={{ margin: "0 0 8px" }}>{title}</h3>
       <p className="muted" style={{ margin: "0 auto 16px", maxWidth: 460 }}>{body}</p>
       {cta}
-    </div>
-  );
-}
-
-export function StepDots({ steps, current }: { steps: string[]; current: number }) {
-  const step = Math.min(current + 1, steps.length);
-  return (
-    <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-      <span
-        className="tiny mono"
-        style={{ color: "var(--accent)", textTransform: "none", letterSpacing: "0.01em", fontSize: 12.5 }}
-      >
-        Step {step} of {steps.length}
-      </span>
-      <div className="step-dots" role="list" aria-label={`Journey progress: step ${step} of ${steps.length}`}>
-        {steps.map((label, idx) => (
-          <div key={label} className="row" style={{ gap: 6 }} role="listitem">
-            <span className={`step-dot${idx <= current ? " step-dot-on" : ""}`} />
-            <span className="tiny muted">{label}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
