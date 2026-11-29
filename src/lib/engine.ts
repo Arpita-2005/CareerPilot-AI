@@ -713,31 +713,36 @@ export async function planRoadmap(gap: GapAnalysis, weeklyHours: number, timelin
       cursor += 1;
     }
 
-    const skillCost = Math.max(2, Math.round(used / Math.max(1, skillsHere.length)));
+    // `used` is this phase's total teaching budget (already inside the 0.85
+    // learning share). Split it across the phase's skills so learn + practise
+    // never exceed it, and let the review block come out of the 15% reserve.
+    const perSkillHours = Math.max(2, Math.round(used / Math.max(1, skillsHere.length)));
 
     for (const skill of skillsHere) {
       const resource = await resourceForSkill(skill.skill_id);
+      const learnHours = Math.max(1, Math.round(perSkillHours * 0.65));
+      const practiseHours = Math.max(1, perSkillHours - learnHours);
       phase.tasks.push({
         title: `Learn ${skill.name} to ${levelWord(skill.required_level)} level`,
         description: `Work through the core material for ${skill.name} and take notes you could explain to someone else. Current level: ${levelWord(
           skill.effective_level,
         )}, target: ${levelWord(skill.required_level)}.`,
         skill_id: skill.skill_id,
-        est_hours: skillCost,
+        est_hours: learnHours,
         resource_title: resource?.title ?? "",
         resource_url: resource?.url ?? "",
       });
       phase.tasks.push({
         title: `Practise ${skill.name} with 3 exercises`,
-        description: `Apply ${skill.name} on small problems, then re-take the assessment to confirm the level moved.`,
+        description: `Apply ${skill.name} on small problems, then take the 3-question skill check to confirm the level moved.`,
         skill_id: skill.skill_id,
-        est_hours: Math.max(1, Math.round(skillCost * 0.6)),
+        est_hours: practiseHours,
         resource_title: "",
         resource_url: "",
       });
     }
 
-    // Review buffer so the plan is realistic rather than aspirational.
+    // Review buffer, paid for by the 15% of the budget kept out of `learningBudget`.
     phase.tasks.push({
       title: `Review and consolidate (${phase.title.split("— ")[1] ?? "phase"})`,
       description: "Revisit weak spots, update your skill ratings honestly and note what changed.",
