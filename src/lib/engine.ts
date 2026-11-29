@@ -455,6 +455,23 @@ export function prettyInterest(tag: string): string {
 
 /* ------------------------------------------------------------- gap analysis */
 
+/**
+ * Skills the student has a completed roadmap task for.
+ *
+ * Ticking a task means "I studied this", not "I can do this". The gaps page uses
+ * this set to show "Learned, verify with a quick quiz" instead of pretending the
+ * level moved, and only a passed skill check changes the level itself.
+ */
+export async function learnedSkillIds(userId: string): Promise<Set<string>> {
+  const rows = await all<{ skill_id: string }>(
+    `SELECT DISTINCT skill_id FROM tasks
+      WHERE roadmap_id IN (SELECT id FROM roadmaps WHERE user_id = ?)
+        AND status = 'done' AND skill_id IS NOT NULL`,
+    [userId],
+  );
+  return new Set(rows.map((row) => row.skill_id));
+}
+
 export async function buildGap(userId: string, roleId: string): Promise<GapAnalysis> {
   const role = await one<RoleRow>("SELECT * FROM career_roles WHERE id = ?", [roleId]);
   if (!role) throw new Error(`Unknown role: ${roleId}`);
