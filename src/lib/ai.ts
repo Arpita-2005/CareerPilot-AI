@@ -68,7 +68,21 @@ function resolveModelChain(): string[] {
 const MODEL_CHAIN = resolveModelChain();
 
 /** Per-model deadline; a congested model must not consume the whole budget. */
-const ATTEMPT_TIMEOUT_MS = 10_000;
+const ATTEMPT_TIMEOUT_MS = 20_000;
+
+/**
+ * Model that last produced a valid answer for this process. Free-tier capacity
+ * errors are sticky, so re-trying a congested primary on every request wastes
+ * the deadline that the healthy model needs.
+ */
+let preferredModel: string | null = null;
+
+function attemptOrder(): string[] {
+  if (preferredModel && MODEL_CHAIN.includes(preferredModel)) {
+    return [preferredModel, ...MODEL_CHAIN.filter((model) => model !== preferredModel)];
+  }
+  return MODEL_CHAIN;
+}
 
 export function isAIEnabled(): boolean {
   return API_KEY.trim().length > 0;
@@ -171,9 +185,10 @@ export async function generateJSON<T>(
   const started = Date.now();
   const failures: string[] = [];
 
-  for (const model of MODEL_CHAIN) {
+  for (const model of attemptOrder()) {
     const outcome = await attemptModel(model, system, prompt, schema);
     if ("data" in outcome) {
+      preferredModel = model;
       logRun({ userId, feature, status: "ok", latencyMs: Date.now() - started, model });
       return { data: outcome.data, model };
     }
