@@ -1,148 +1,195 @@
 import Link from "next/link";
-import { Shell } from "@/components/ui";
 import { optionalUser } from "@/lib/session";
-import { isAIEnabled } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
-const LOOP = [
-  { step: "Profile", detail: "Degree, year, interests, hours you actually have." },
-  { step: "Discovery", detail: "Roles ranked by fit against your interests and current skills." },
-  { step: "Assessment", detail: "Scored questions, not self-reported confidence." },
-  { step: "Gap analysis", detail: "Readiness score and a prioritised list of missing skills." },
-  { step: "Roadmap", detail: "Phases sequenced by prerequisites and your weekly hours." },
-  { step: "Projects", detail: "Builds that close your specific gaps and produce evidence." },
-  { step: "Progress", detail: "Completion, milestones and a re-plan when life changes." },
+const STEPS = [
+  {
+    title: "Tell us where you are",
+    body: "Your year, interests and the hours you really have. Takes two minutes.",
+  },
+  {
+    title: "See what is missing",
+    body: "Short quizzes score your skills honestly, then show the gaps that matter for your goal.",
+  },
+  {
+    title: "Follow a weekly plan",
+    body: "A week-by-week plan with free resources, projects and progress you can show.",
+  },
 ];
 
-const DIFFERENTIATORS = [
-  {
-    title: "Grounded, not generative theatre",
-    body: "Every score, skill and resource comes from a curated taxonomy. The model only explains computed facts, and its JSON is schema-validated before it reaches you — so it cannot invent a course link or a proficiency level.",
-  },
-  {
-    title: "Deterministic core, AI on top",
-    body: "Role fit, readiness and roadmap sequencing run in a rules engine. If no LLM key is configured the product still works, and each output is labelled AI-generated or rules-engine so you always know what produced it.",
-  },
-  {
-    title: "Re-planning with a visible diff",
-    body: "Life changes: exams arrive, hours shrink. Change your availability and the roadmap re-sequences — showing exactly which tasks were added, removed or moved, instead of silently resetting your progress.",
-  },
-  {
-    title: "Evidence-weighted skills",
-    body: "Self-rating, assessment score and completed work combine into one effective level. Finishing a task or shipping a project moves the needle; ticking a box does not.",
-  },
-  {
-    title: "Projects that close your gaps",
-    body: "Each recommendation is scored by how many of your highest-priority gaps it closes while staying achievable — with a rubric that tells you when it is genuinely portfolio-ready.",
-  },
-  {
-    title: "A passport you can share",
-    body: "Publish a read-only page with your target role, verified skill levels, roadmap progress and shipped projects — a link you can put on a résumé.",
-  },
+const FEATURES = [
+  { title: "A plan, not a chatbot", body: "Every week has named tasks, hours and free resources." },
+  { title: "Honest skill checks", body: "Quiz results set your level — not how confident you feel." },
+  { title: "Projects that count", body: "Build work that closes your gaps and proves it with a link." },
+  { title: "Re-plan when life changes", body: "Exams coming? Change your hours and the plan re-orders." },
 ];
 
 export default async function LandingPage() {
   const user = await optionalUser();
-  const aiOn = isAIEnabled();
 
   return (
-    <Shell user={user}>
-      <section style={{ padding: "34px 0 18px", maxWidth: 860 }}>
-        <div className="row" style={{ gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <span className="badge badge-ai">✦ AI career development platform</span>
-          <span className="badge">{aiOn ? "AI explanations enabled" : "Runs on the built-in rules engine"}</span>
-        </div>
-
-        <h1 style={{ fontSize: "clamp(2.1rem, 5.4vw, 3.6rem)", lineHeight: 1.05, margin: "0 0 18px", letterSpacing: "-0.02em" }}>
-          From career confusion to a <span className="gradient-text">clear, provable plan</span>.
-        </h1>
-
-        <p className="lead" style={{ fontSize: "1.08rem", maxWidth: 660 }}>
-          Students are told to &ldquo;learn AI&rdquo; or &ldquo;do DSA&rdquo; without knowing which role they are aiming at, what they are
-          actually missing, or what to do on Monday morning. CareerPilot AI closes that loop: discovery, honest assessment, gap
-          analysis, a week-by-week roadmap, portfolio projects and progress tracking — in one connected workflow.
-        </p>
-
-        <div className="row" style={{ gap: 12, marginTop: 26, flexWrap: "wrap" }}>
-          <Link href={user ? "/dashboard" : "/login?demo=1"} className="btn btn-primary">
-            {user ? "Open your dashboard" : "Try the demo student →"}
+    <div>
+      <header className="land-nav">
+        <div className="land-wrap row" style={{ justifyContent: "space-between", minHeight: 64, gap: 12 }}>
+          <Link href="/" className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              CP
+            </span>
+            <span>CareerPilot AI</span>
           </Link>
-          <Link href={user ? "/explore" : "/login?mode=signup"} className="btn btn-ghost">
-            {user ? "Explore career paths" : "Create a free account"}
-          </Link>
+          <nav className="row" style={{ gap: 8 }} aria-label="Account">
+            {user ? (
+              <Link href="/dashboard" className="btn btn-primary btn-sm">
+                Open my plan
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="btn btn-ghost btn-sm">
+                  Log in
+                </Link>
+                <Link href="/login?mode=signup" className="btn btn-primary btn-sm">
+                  Get started
+                </Link>
+              </>
+            )}
+          </nav>
         </div>
+      </header>
 
-        {!user ? (
-          <p className="small muted" style={{ marginTop: 14 }}>
-            Demo account: <span className="mono">demo@careerpilot.ai</span> / <span className="mono">demo1234</span> — pre-loaded with a
-            profile, assessment history and a roadmap.
-          </p>
-        ) : null}
-      </section>
-
-      <section className="card panel-hero" style={{ marginTop: 22 }}>
-        <div className="tiny mono muted" style={{ letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 14 }}>
-          One connected loop — not eight disconnected tools
-        </div>
-        <div className="grid-4" style={{ gap: 12 }}>
-          {LOOP.map((item, idx) => (
-            <div key={item.step} className="stack-sm" style={{ padding: "12px 14px", border: "1px solid var(--line)", borderRadius: 12 }}>
-              <div className="row" style={{ gap: 8 }}>
-                <span className="step-dot step-dot-on" />
-                <strong style={{ fontSize: 14 }}>{item.step}</strong>
-                <span className="tiny muted mono" style={{ marginLeft: "auto" }}>
-                  0{idx + 1}
-                </span>
-              </div>
-              <p className="small muted" style={{ margin: 0, lineHeight: 1.45 }}>
-                {item.detail}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section style={{ marginTop: 40 }}>
-        <h2 style={{ fontSize: "1.5rem", margin: "0 0 6px" }}>What makes this different</h2>
-        <p className="muted" style={{ margin: "0 0 18px" }}>
-          A generic chatbot can talk about careers. This platform computes your position and keeps it honest.
-        </p>
-        <div className="grid-2">
-          {DIFFERENTIATORS.map((item) => (
-            <div key={item.title} className="card card-flat">
-              <h3 style={{ margin: "0 0 8px", fontSize: "1.02rem" }}>{item.title}</h3>
-              <p className="small muted" style={{ margin: 0, lineHeight: 1.55 }}>
-                {item.body}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card" style={{ marginTop: 40 }}>
-        <div className="spread" style={{ gap: 20, flexWrap: "wrap" }}>
-          <div style={{ maxWidth: 560 }}>
-            <h2 style={{ margin: "0 0 8px", fontSize: "1.25rem" }}>How the AI is used — and how it is constrained</h2>
-            <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>
-              The LLM writes the gap narrative, the roadmap rationale, grounded coach answers and interview feedback. It receives
-              only this student&apos;s computed facts and the curated resource catalogue, must reply in a validated JSON shape, and
-              falls back to deterministic text on any failure. Nothing is invented: scores and skill lists are computed before the
-              model is called, and every generated block is tagged.
+      <div className="land-wrap">
+        <section className="land-hero">
+          <div>
+            <span className="pill">Free for students</span>
+            <h1 style={{ fontSize: "clamp(2rem, 4.4vw, 2.9rem)", lineHeight: 1.12, margin: "18px 0 14px" }}>
+              From career confusion to a <span style={{ color: "var(--accent-text)" }}>clear plan</span>
+            </h1>
+            <p className="lead" style={{ margin: 0 }}>
+              Find the right tech career, see the skills you are missing, and follow a weekly plan you can actually finish.
             </p>
+            <div className="row" style={{ gap: 12, marginTop: 26, flexWrap: "wrap" }}>
+              <Link href={user ? "/dashboard" : "/login?demo=1"} className="btn btn-primary">
+                {user ? "Open my plan" : "Try the demo"}
+              </Link>
+              <Link href={user ? "/explore" : "/login?mode=signup"} className="btn btn-ghost">
+                {user ? "See career options" : "Create free account"}
+              </Link>
+            </div>
           </div>
-          <div className="stack-sm" style={{ minWidth: 240 }}>
-            <span className={`badge ${aiOn ? "badge-good" : "badge-warn"}`}>
-              {aiOn ? "LLM configured" : "No LLM key configured"}
-            </span>
-            <span className="tiny muted">
-              {aiOn
-                ? "AI explanations are enabled for this deployment."
-                : "Set GEMINI_API_KEY (Google AI Studio free tier) to enable generated explanations. Everything else keeps working without it."}
-            </span>
+
+          <div className="land-shot" aria-hidden="true">
+            <div className="land-shot-bar">
+              <span className="land-shot-dot" />
+              <span className="land-shot-dot" />
+              <span className="land-shot-dot" />
+            </div>
+            <div className="land-shot-body">
+              <div>
+                <div className="small muted">Good evening, Aarav</div>
+                <div style={{ fontSize: 18, fontWeight: 600, marginTop: 2 }}>You&apos;re 46% ready for Data Analyst</div>
+              </div>
+              <div className="card card-flat" style={{ padding: 16, display: "flex", gap: 16, alignItems: "center" }}>
+                <div
+                  style={{
+                    width: 76,
+                    height: 76,
+                    borderRadius: 999,
+                    border: "8px solid var(--accent-soft)",
+                    borderTopColor: "var(--accent)",
+                    borderRightColor: "var(--accent)",
+                    flex: "0 0 auto",
+                  }}
+                />
+                <div>
+                  <div className="small" style={{ fontWeight: 600 }}>
+                    3 of 8 skills ready
+                  </div>
+                  <div className="small muted" style={{ marginTop: 2 }}>
+                    Next goal: SQL joins
+                  </div>
+                  <div className="btn btn-primary btn-sm" style={{ marginTop: 10 }}>
+                    Continue
+                  </div>
+                </div>
+              </div>
+              <div className="card card-flat" style={{ padding: 16 }}>
+                <div className="small" style={{ fontWeight: 600, marginBottom: 10 }}>
+                  Today · 55 min
+                </div>
+                {["Practise SQL joins", "Read: window functions"].map((task) => (
+                  <div key={task} className="row" style={{ gap: 10, padding: "6px 0" }}>
+                    <span
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: 5,
+                        border: "1.5px solid var(--line)",
+                        display: "inline-block",
+                      }}
+                    />
+                    <span className="small">{task}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
-    </Shell>
+        </section>
+
+        <section aria-labelledby="how" style={{ margin: "16px 0 8px" }}>
+          <h2 id="how" style={{ fontSize: 24, margin: "0 0 16px" }}>
+            How it works
+          </h2>
+          <div className="land-steps">
+            {STEPS.map((step, idx) => (
+              <div key={step.title} className="card">
+                <span className="badge">{idx + 1}</span>
+                <h3 style={{ fontSize: 20, margin: "12px 0 6px" }}>{step.title}</h3>
+                <p className="small muted" style={{ margin: 0 }}>
+                  {step.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="features" style={{ margin: "32px 0 0" }}>
+          <h2 id="features" style={{ fontSize: 24, margin: "0 0 16px" }}>
+            What you get
+          </h2>
+          <div className="land-grid">
+            {FEATURES.map((feature) => (
+              <div key={feature.title} className="card">
+                <h3 style={{ fontSize: 20, margin: "0 0 6px" }}>{feature.title}</h3>
+                <p className="small muted" style={{ margin: 0 }}>
+                  {feature.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="land-band">
+          <h2 style={{ fontSize: 24, margin: "0 0 8px" }}>Start with your first week</h2>
+          <p className="small muted" style={{ margin: "0 auto 20px", maxWidth: 460 }}>
+            No credit card. No setup calls. Open the demo student and look around.
+          </p>
+          <Link href={user ? "/dashboard" : "/login?demo=1"} className="btn btn-primary">
+            {user ? "Open my plan" : "Try the demo"}
+          </Link>
+        </section>
+
+        <footer className="land-foot">
+          <span className="small muted">CareerPilot AI · built for Indian college students</span>
+          <span className="row" style={{ gap: 16 }}>
+            <Link href="/about" className="small">
+              About
+            </Link>
+            <Link href="/login" className="small">
+              Log in
+            </Link>
+          </span>
+        </footer>
+      </div>
+    </div>
   );
 }
