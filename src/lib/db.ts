@@ -73,7 +73,13 @@ export function ensureSchema(): Promise<void> {
     schemaReady = (async () => {
       const client = await getPool().connect();
       try {
+        await client.query("BEGIN");
+        await client.query("SET LOCAL statement_timeout = '180s'");
         await client.query(SCHEMA);
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
       } finally {
         client.release();
       }
@@ -140,6 +146,10 @@ export async function tx<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> 
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
+    // Supabase cancels statements after a few seconds by default. A seed or a
+    // multi-step write over the pooler legitimately needs longer, and being
+    // cancelled mid-transaction is what left pages stuck on their loading shell.
+    await client.query("SET LOCAL statement_timeout = '180s'");
     const result = await txStore.run(client, () => fn(client));
     await client.query("COMMIT");
     return result;

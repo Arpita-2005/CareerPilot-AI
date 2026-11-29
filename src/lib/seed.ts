@@ -1198,18 +1198,53 @@ async function ensureDemoUser(): Promise<void> {
 
 let seededInProcess = false;
 
-export async function ensureSeeded(): Promise<void> {
-  if (seededInProcess) return;
+// Arbitrary but stable key so only one process can seed at a time.
+const SEED_LOCK_KEY = 918273645;
+
+/**
+ * Seed once, and only once at a time.
+ *
+ * Concurrent requests used to each start their own seed transaction, so they
+ * blocked one another on the same rows until Postgres cancelled them at its
+ * statement timeout, and the pages they belonged to never finished rendering.
+ * In-process requests now share one promise, and a Postgres advisory lock
+ * serialises seeding across processes and restarts.
+ */
+export function ensureSeeded(): Promise<void> {
+  if (seededInProcess) return Promise.resolve();
+  if (!seedPromise) {
+    seedPromise = seedOnce().catch((error) => {
+      seedPromise = undefined; // let a later request retry after a transient failure
+      throw error;
+    });
+  }
+  return seedPromise;
+}
+
+let seedPromise: Promise<void> | undefined;
+
+async function seedOnce(): Promise<void> {
   await run("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
   const flag = await one<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'");
   if (flag?.value === SEED_VERSION) {
     seededInProcess = true;
     return;
   }
+
   await tx(async () => {
+    await run("SELECT pg_advisory_xact_lock(?)", [SEED_LOCK_KEY]);
+    // Another process may have finished seeding while we waited for the lock.
+    const seededMeanwhile = await one<{ value: string }>(
+      "SELECT value FROM meta WHERE key = 'seed_version'",
+    );
+    if (seededMeanwhile?.value === SEED_VERSION) return;
+
     await insertTaxonomy();
     await ensureDemoUser();
-    await run("INSERT INTO meta (key, value) VALUES ('seed_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [SEED_VERSION]);
+    await run(
+      "INSERT INTO meta (key, value) VALUES ('seed_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      [SEED_VERSION],
+    );
   });
   seededInProcess = true;
 }
