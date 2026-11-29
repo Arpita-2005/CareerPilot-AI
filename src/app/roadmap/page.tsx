@@ -197,7 +197,7 @@ export default async function RoadmapPage({
                   style={{ width: 140 }}
                 />
               </div>
-              <SubmitButton className="btn btn-primary" pendingLabel="Re-planning…">
+              <SubmitButton className="btn btn-primary" pendingLabel="Saving check-in…">
                 Submit check-in →
               </SubmitButton>
             </div>
