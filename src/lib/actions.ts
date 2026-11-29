@@ -348,6 +348,29 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
   const status = text(formData, "status", "suggested");
   if (!projectId) redirect("/projects");
 
+  const project = await one<{ title: string; skills: string }>("SELECT title, skills FROM projects WHERE id = ?", [projectId]);
+  let projectSkills: string[] = [];
+  try {
+    projectSkills = JSON.parse(project?.skills ?? "[]") as string[];
+  } catch {
+    projectSkills = [];
+  }
+
+  // A brief can be opened before it has a recommendation row: a role catalog
+  // that grew after the recs were saved, a re-plan, or a brief the student
+  // found themselves. Without this row the status update below would match
+  // zero rows and the click would silently do nothing.
+  const existingRec = await one<{ id: string }>("SELECT id FROM project_recs WHERE user_id = ? AND project_id = ?", [
+    user.id,
+    projectId,
+  ]);
+  if (!existingRec) {
+    await run(
+      "INSERT INTO project_recs (id, user_id, project_id, rationale, gap_skills, rank, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [uid("pr"), user.id, projectId, "", JSON.stringify(projectSkills), 99, "suggested", nowIso()],
+    );
+  }
+
   if (status === "built") {
     // "Shipped" is evidence, not a button: it needs a public link and a reflection.
     const evidenceUrl = text(formData, "evidenceUrl").trim().slice(0, 400);
@@ -356,7 +379,6 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
       redirect("/projects?error=evidence");
     }
 
-    const project = await one<{ title: string; skills: string }>("SELECT title, skills FROM projects WHERE id = ?", [projectId]);
     await run(
       "UPDATE project_recs SET status = ?, evidence_url = ?, reflection = ?, shipped_at = ? WHERE user_id = ? AND project_id = ?",
       [status, evidenceUrl, reflection, nowIso(), user.id, projectId],
@@ -373,13 +395,7 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
     ]);
 
     if (project) {
-      let skills: string[] = [];
-      try {
-        skills = JSON.parse(project.skills) as string[];
-      } catch {
-        skills = [];
-      }
-      for (const skillId of skills) {
+      for (const skillId of projectSkills) {
         const row = await one<{ evidence: number }>("SELECT evidence FROM profile_skills WHERE user_id = ? AND skill_id = ?", [
           user.id,
           skillId,
