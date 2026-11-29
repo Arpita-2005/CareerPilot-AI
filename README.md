@@ -269,16 +269,4 @@ src/lib/auth.ts     sessions, password hashing
 
 ---
 
-## 12. Suggested demo video script (under 4 minutes)
-
-1. **Landing** — state the problem in one sentence, show the loop and the live app link.
-2. **Sample login** — one click, no credentials typed.
-3. **Home** — readiness ring, "3 of 8 skills ready", today's tasks.
-4. **Career discovery** — ranked roles and the reasons behind the top match.
-5. **Skills** — expand a skill, answer a quiz question, watch the level and confidence update.
-6. **Roadmap** — phases sized to 8 h/week, resource links, tick a task.
-7. **Re-plan** — set 4 h/week with the reason "exams for 3 weeks", show the change summary.
-8. **Projects and Coach** — ship a project with a URL, ask the coach what to do next, then open the
-   public Career Passport.
-
 **Demo video:** https://drive.google.com/drive/folders/1Gnd0c7w8ZVSoUTtkC233esfB55NjRIw7?usp=sharing
