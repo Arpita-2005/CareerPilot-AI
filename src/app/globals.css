@@ -558,6 +558,8 @@ p {
 
 .sheet {
   width: 100%;
+  max-height: 82vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Mobile navigation: a fixed bottom bar with the four core-journey steps plus a
@@ -53,30 +54,37 @@ export function MobileNav({ active }: { active?: string }) {
         </button>
       </nav>
 
-      {open ? (
-        <div className="sheet-backdrop" role="presentation" onClick={() => setOpen(false)}>
-          <div
-            className="sheet"
-            id="more-sections"
-            role="dialog"
-            aria-label="More sections"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="sheet-head">
-              <span className="tiny mono">More sections</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-                Close
-              </button>
-            </div>
-            {EXTRA.map((item) => (
-              <Link key={item.href} href={item.href} className="sheet-item" onClick={() => setOpen(false)}>
-                {item.label}
-                <span aria-hidden="true">→</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            // Rendered into <body>: the bar lives inside the blurred header, which
+            // would otherwise act as the containing block for position:fixed and
+            // push the sheet off the top of the screen.
+            <div className="sheet-backdrop" role="presentation" onClick={() => setOpen(false)}>
+              <div
+                className="sheet"
+                id="more-sections"
+                role="dialog"
+                aria-modal="true"
+                aria-label="More sections"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="sheet-head">
+                  <span className="tiny mono">More sections</span>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+                    Close
+                  </button>
+                </div>
+                {EXTRA.map((item) => (
+                  <Link key={item.href} href={item.href} className="sheet-item" onClick={() => setOpen(false)}>
+                    {item.label}
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                ))}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
