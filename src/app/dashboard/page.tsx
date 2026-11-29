@@ -10,9 +10,14 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const profile = await getProfile(user.id);
-  const stats = await progressStats(user.id);
-  const gap = await latestGap(user.id);
+  // These reads are independent of each other. Running them in parallel keeps
+  // the dashboard responsive on a pooled connection that is far from the app.
+  const [profile, stats, gap] = await Promise.all([
+    getProfile(user.id),
+    progressStats(user.id),
+    latestGap(user.id),
+  ]);
+  const readiness = gap && profile?.target_role_id ? await readinessFor(user.id, profile.target_role_id) : null;
   const roadmap = stats.roadmap;
 
   const nextTask = roadmap
@@ -140,8 +145,8 @@ export default async function DashboardPage() {
             </Card>
           ) : null}
 
-          {gap && profile?.target_role_id ? (
-            <ReadinessCard breakdown={await readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
+          {readiness ? (
+            <ReadinessCard breakdown={readiness} roleTitle={gap?.role.title ?? "your target role"} />
           ) : null}
 
           <Card>

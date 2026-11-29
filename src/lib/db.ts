@@ -67,15 +67,38 @@ export function getPool(): Pool {
 
 let schemaReady: Promise<void> | undefined;
 
+/**
+ * Bumped whenever SCHEMA changes. Recording it in the meta table lets a request
+ * skip the DDL batch entirely: re-creating 26 tables and 14 indexes on every
+ * render cost roughly two seconds of round trips over the pooler, which made
+ * pages sit on their loading shell.
+ */
+const SCHEMA_VERSION = "2026-11-29.1";
+
 /** Idempotent migration: creates every table/index the app expects. */
 export function ensureSchema(): Promise<void> {
   if (!schemaReady) {
     schemaReady = (async () => {
       const client = await getPool().connect();
       try {
+        // Fast path: a previous run already built this exact schema version.
+        try {
+          const current = await client.query<{ value: string }>(
+            "SELECT value FROM meta WHERE key = 'schema_version'",
+          );
+          if (current.rows[0]?.value === SCHEMA_VERSION) return;
+        } catch {
+          // The meta table does not exist yet on a brand-new database.
+        }
+
         await client.query("BEGIN");
         await client.query("SET LOCAL statement_timeout = '180s'");
         await client.query(SCHEMA);
+        await client.query("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+        await client.query(
+          "INSERT INTO meta (key, value) VALUES ('schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+          [SCHEMA_VERSION],
+        );
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK").catch(() => undefined);
