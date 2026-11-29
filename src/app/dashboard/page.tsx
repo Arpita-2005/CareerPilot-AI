@@ -98,7 +98,13 @@ export default async function DashboardPage() {
           <Card>
             <div className="spread" style={{ marginBottom: 12 }}>
               <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Recent progress</h2>
-              <Link href="/passport" className="tiny" style={{ color: "var(--accent)" }}>passport</Link>
+              <Link
+                href={profile?.public_slug ? `/passport/${profile.public_slug}` : "/onboarding"}
+                className="tiny"
+                style={{ color: "var(--accent)" }}
+              >
+                passport
+              </Link>
             </div>
             {stats.events.length === 0 ? (
               <p className="small muted" style={{ margin: 0 }}>No activity yet — completing a task or assessment will show up here.</p>
