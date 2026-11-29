@@ -409,7 +409,8 @@ export async function rankRoles(userId: string): Promise<RoleFit[]> {
       ...role,
       fit: Math.max(0, Math.min(100, fit)),
       interestScore,
-      coverage,
+      // Percentage, not a 0-1 fraction: every page prints this with a "%" sign.
+      coverage: Math.round(coverage * 100),
       readiness,
       reasons,
       matchedInterests: matched,
