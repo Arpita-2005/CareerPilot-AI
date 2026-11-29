@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell, PageHead, Card, Badge, Meter, Kpi, AiTag } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Kpi, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { displayName, getProfile, latestGap, progressStats, readinessFor } from "@/lib/engine";
 import { replanAction, togglePassportAction } from "@/lib/actions";
@@ -30,11 +30,11 @@ export default async function DashboardPage() {
   return (
     <Shell user={user} active="/dashboard">
       <PageHead
-        eyebrow="Career command centre"
+        eyebrow="Home"
         title={`Welcome back, ${displayName(profile?.full_name, user.name)}`}
         lead={
           gap
-            ? `Target: ${gap.role.title}. Readiness ${gap.readiness}% — the plan below is the shortest path from here.`
+            ? `Target: ${gap.role.title}. You're ${gap.readiness}% ready — the plan below closes the rest.`
             : "Start with discovery: pick a target role, then we can measure and plan."
         }
       />
@@ -61,12 +61,6 @@ export default async function DashboardPage() {
           <Kpi label="Roadmap" value={`${stats.completion}%`} sub={roadmap ? `${roadmap.totals.done}/${roadmap.totals.tasks} tasks` : "not generated"} />
         </Card>
         <Card className="card-flat">
-          <Kpi label="Skills tracked" value={stats.skills.length} sub={`${stats.assessments} assessment answers`} />
-        </Card>
-        <Card className="card-flat">
-          <Kpi label="Milestones" value={`${stats.milestonesDone}/${stats.milestonesTotal}`} sub="roadmap checkpoints" />
-        </Card>
-        <Card className="card-flat">
           <Kpi
             label="Day streak"
             value={streak.days}
@@ -77,10 +71,20 @@ export default async function DashboardPage() {
           <Kpi
             label="Interview readiness"
             value={`${interview.percent}%`}
-            sub={interview.attempts > 0 ? `${interview.attempts} answers · best ${interview.best}/5` : "no practice yet"}
+            sub={interview.attempts > 0 ? `${interview.attempts} answers so far` : "no practice yet"}
           />
         </Card>
       </div>
+
+      <details className="card card-flat" style={{ marginBottom: 16, padding: 16 }}>
+        <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>
+          More numbers
+        </summary>
+        <p className="small muted" style={{ margin: "10px 0 0" }}>
+          {stats.skills.length} skills tracked · {stats.assessments} assessment answers · {stats.milestonesDone} of{" "}
+          {stats.milestonesTotal} milestones done
+        </p>
+      </details>
 
       {pace.behind && roadmap ? (
         <Card className="card-flat" style={{ marginBottom: 16, borderColor: "rgba(251,191,36,0.45)" }}>
@@ -123,7 +127,7 @@ export default async function DashboardPage() {
                     <div key={task.id} className="card card-flat" style={{ padding: 12 }}>
                       <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
                         <div style={{ minWidth: 0 }}>
-                          <span className="tiny mono muted">
+                          <span className="small muted">
                             {task.phase} · {task.est_hours}h
                           </span>
                           <strong style={{ display: "block", fontSize: "0.95rem", marginTop: 2 }}>{task.title}</strong>
@@ -183,7 +187,7 @@ export default async function DashboardPage() {
 
           <Card>
             <div className="spread" style={{ marginBottom: 12 }}>
-              <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Recent progress</h2>
+              <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Recent activity</h2>
               <Link
                 href={profile?.public_slug ? `/passport/${profile.public_slug}` : "/onboarding"}
                 className="tiny"
@@ -213,14 +217,13 @@ export default async function DashboardPage() {
           {gap ? (
             <Card>
               <div className="spread" style={{ marginBottom: 10 }}>
-                <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Readiness</h2>
+                <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Where you stand</h2>
                 <AiTag generatedBy={gap.generated_by} />
               </div>
-              <Meter value={gap.readiness} good={gap.readiness >= 65} />
-              <p className="small muted" style={{ margin: "10px 0 0" }}>{gap.identified_gap}</p>
-              <div className="row" style={{ gap: 10, marginTop: 12, flexWrap: "wrap" }}>
-                <Link href="/gap" className="btn btn-ghost btn-sm">Full gap analysis →</Link>
-              </div>
+              <p className="small" style={{ margin: "0 0 12px" }}>{gap.identified_gap}</p>
+              <Link href="/gap" className="btn btn-ghost btn-sm">
+                See my gaps →
+              </Link>
             </Card>
           ) : null}
 
@@ -231,8 +234,7 @@ export default async function DashboardPage() {
           <Card>
             <h2 style={{ margin: "0 0 6px", fontSize: "1.02rem" }}>Career passport</h2>
             <p className="small muted" style={{ margin: "0 0 12px" }}>
-              A public page showing verified skills, roadmap progress and shipped projects — the artefact you can paste into an
-              application.
+              A shareable page with your verified skills, progress and shipped projects.
             </p>
             {profile?.public_slug ? (
               <div className="stack-sm">
@@ -263,15 +265,6 @@ export default async function DashboardPage() {
             )}
           </Card>
 
-          <Card>
-            <h2 style={{ margin: "0 0 10px", fontSize: "1.02rem" }}>Quick links</h2>
-            <div className="stack-sm">
-              <Link href="/assessment" className="small">→ Verify another skill</Link>
-              <Link href="/projects" className="small">→ Find a gap-closing project</Link>
-              <Link href="/coach" className="small">→ Ask the career coach</Link>
-              <Link href="/interview" className="small">→ Practise an interview question</Link>
-            </div>
-          </Card>
         </div>
       </div>
     </Shell>
