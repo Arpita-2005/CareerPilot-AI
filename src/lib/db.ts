@@ -52,9 +52,14 @@ function buildPool(): Pool {
   return new Pool({
     connectionString: url.toString(),
     ssl,
-    max: Number(process.env.PG_POOL_MAX ?? 5),
+    max: Number(process.env.PG_POOL_MAX ?? 10),
     connectionTimeoutMillis: 20_000,
-    idleTimeoutMillis: 30_000,
+    // A page render needs several queries. Opening a fresh TLS connection to the
+    // pooler costs about a second, so idle connections are kept alive much
+    // longer than the gap between two clicks instead of being torn down.
+    idleTimeoutMillis: 300_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
 }
 

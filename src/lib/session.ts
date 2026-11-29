@@ -8,8 +8,10 @@ export async function boot(): Promise<void> {
 }
 
 export async function requireUser(): Promise<SessionUser> {
-  await boot();
-  const user = await getSessionUser();
+  // Schema setup and the session lookup do not depend on each other, and every
+  // query already ensures the schema itself. Running them together saves a full
+  // round trip on a database that is ~150ms away.
+  const [user] = await Promise.all([getSessionUser(), boot()]);
   if (!user) redirect("/login");
   return user;
 }
