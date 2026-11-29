@@ -20,6 +20,10 @@ personalises in plain language. When the model is unavailable the app still work
 
 ---
 
+## Demo recording script
+
+Timed, 5–6 minute walkthrough from creating a new account through every page, with narration, click order and fallback lines: **[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)**.
+
 ## Screenshots
 
 Captured from the live app with the sample student profile.
