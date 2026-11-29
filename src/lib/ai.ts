@@ -59,7 +59,7 @@ function resolveModelChain(): string[] {
   const fallbacks = explicit.length > 0
     ? explicit
     : MODEL.toLowerCase().startsWith("gemini")
-      ? ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+      ? ["gemini-2.5-flash"]
       : [];
 
   return [MODEL, ...fallbacks.filter((model) => model !== MODEL)];
@@ -68,7 +68,7 @@ function resolveModelChain(): string[] {
 const MODEL_CHAIN = resolveModelChain();
 
 /** Per-model deadline; a congested model must not consume the whole budget. */
-const ATTEMPT_TIMEOUT_MS = 15_000;
+const ATTEMPT_TIMEOUT_MS = 10_000;
 
 export function isAIEnabled(): boolean {
   return API_KEY.trim().length > 0;
@@ -192,6 +192,28 @@ export async function generateJSON<T>(
 }
 
 /**
+ * Parses a model reply against the schema. Malformed JSON is a retryable
+ * condition, not a hard failure, so the repair attempt still gets a chance.
+ */
+function parseAgainst<T>(
+  schema: z.ZodType<T>,
+  raw: string,
+): { ok: true; data: T } | { ok: false; error: string } {
+  try {
+    const parsed = schema.safeParse(extractJson(raw));
+    if (parsed.success) return { ok: true, data: parsed.data };
+    return {
+      ok: false,
+      error: parsed.error.issues
+        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .join("; "),
+    };
+  } catch {
+    return { ok: false, error: "reply was not valid JSON" };
+  }
+}
+
+/**
  * One model, one deadline, one schema repair. Never throws: a failure is
  * reported so the caller can move to the next model in the chain.
  */
@@ -206,21 +228,19 @@ async function attemptModel<T>(
 
   try {
     const raw = await chat(model, system, prompt, true, controller.signal);
-    const parsed = schema.safeParse(extractJson(raw));
-    if (parsed.success) return { data: parsed.data };
+    const first = parseAgainst(schema, raw);
+    if (first.ok) return { data: first.data };
 
     // One repair attempt with the validation error as feedback.
     const repair = await chat(
       model,
       system,
-      `${prompt}\n\nYour previous reply failed validation: ${parsed.error.issues
-        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-        .join("; ")}\nReturn corrected JSON only.`,
+      `${prompt}\n\nYour previous reply failed validation: ${first.error}\nReturn corrected JSON only, with no prose and no markdown fences.`,
       true,
       controller.signal,
     );
-    const repaired = schema.safeParse(extractJson(repair));
-    if (repaired.success) return { data: repaired.data };
+    const second = parseAgainst(schema, repair);
+    if (second.ok) return { data: second.data };
 
     return { error: `${model}: schema validation failed twice` };
   } catch (error) {
