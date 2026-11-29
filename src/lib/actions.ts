@@ -33,9 +33,27 @@ function text(formData: FormData, key: string, fallback = ""): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function int(formData: FormData, key: string, fallback: number, min: number, max: number): number {  const parsed = Number.parseInt(text(formData, key), 10);
+function int(formData: FormData, key: string, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseInt(text(formData, key), 10);
   if (Number.isNaN(parsed)) return fallback;
   return Math.max(min, Math.min(max, parsed));
+}
+
+/**
+ * Evidence links are proof of work, so they must be a real public URL.
+ * Accepts http(s) URLs on any host (GitHub, a live demo, a notebook) and
+ * rejects anything that is not a well-formed link.
+ */
+function isEvidenceUrl(raw: string): boolean {
+  if (raw.length < 12 || raw.length > 400) return false;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+    if (!url.hostname.includes(".")) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ------------------------------------------------------------------- auth */
