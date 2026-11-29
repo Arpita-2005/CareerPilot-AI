@@ -1,13 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/lib/actions";
+import { MobileNav } from "@/components/mobile-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 
-const NAV = [
+/** The core journey: profile -> discover -> assess -> gaps -> roadmap. */
+const CORE_NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/explore", label: "Explore" },
   { href: "/assessment", label: "Assess" },
   { href: "/gap", label: "Gaps" },
   { href: "/roadmap", label: "Roadmap" },
+];
+
+/** Supporting sections, shown after a divider on desktop and behind "More" on phones. */
+const EXTRA_NAV = [
   { href: "/projects", label: "Projects" },
   { href: "/coach", label: "Coach" },
   { href: "/interview", label: "Interview" },
@@ -22,8 +29,8 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
         </Link>
 
         {user ? (
-          <nav className="navlinks">
-            {NAV.map((item) => (
+          <nav className="navlinks" aria-label="Main sections">
+            {CORE_NAV.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -32,6 +39,19 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
                 // starved the page the student was actually waiting for.
                 prefetch={false}
                 className={`navlink${active === item.href ? " navlink-on" : ""}`}
+                aria-current={active === item.href ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <span className="nav-div" aria-hidden="true" />
+            {EXTRA_NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={false}
+                className={`navlink navlink-extra${active === item.href ? " navlink-on" : ""}`}
+                aria-current={active === item.href ? "page" : undefined}
               >
                 {item.label}
               </Link>
@@ -40,6 +60,7 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
         ) : null}
 
         <div className="row" style={{ gap: 10 }}>
+          <ThemeToggle />
           {user ? (
             <>
               <span className="small muted" style={{ maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -59,15 +80,7 @@ export function TopBar({ user, active }: { user?: { name: string } | null; activ
         </div>
       </div>
 
-      {user ? (
-        <nav className="mobilenav">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className={`navlink${active === item.href ? " navlink-on" : ""}`}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      {user ? <MobileNav active={active} /> : null}
     </header>
   );
 }
@@ -179,14 +192,20 @@ export function Empty({ title, body, cta }: { title: string; body: string; cta?:
 }
 
 export function StepDots({ steps, current }: { steps: string[]; current: number }) {
+  const step = Math.min(current + 1, steps.length);
   return (
-    <div className="step-dots">
-      {steps.map((step, idx) => (
-        <div key={step} className="row" style={{ gap: 6 }}>
-          <span className={`step-dot${idx <= current ? " step-dot-on" : ""}`} />
-          <span className="tiny muted">{step}</span>
-        </div>
-      ))}
+    <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+      <span className="tiny mono" style={{ color: "var(--accent)" }}>
+        Step {step} of {steps.length}
+      </span>
+      <div className="step-dots" role="list" aria-label={`Journey progress: step ${step} of ${steps.length}`}>
+        {steps.map((label, idx) => (
+          <div key={label} className="row" style={{ gap: 6 }} role="listitem">
+            <span className={`step-dot${idx <= current ? " step-dot-on" : ""}`} />
+            <span className="tiny muted">{label}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag, StepDots } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, getRoadmap, latestRevision } from "@/lib/engine";
 import { latestCheckin } from "@/lib/engagement";
@@ -107,6 +107,8 @@ export default async function RoadmapPage({
           ) : null}
         </Card>
       ) : null}
+
+      <StepDots steps={["Profile", "Discover", "Assess", "Roadmap"]} current={3} />
 
       <Card className="panel-hero">
         <div className="spread" style={{ gap: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
