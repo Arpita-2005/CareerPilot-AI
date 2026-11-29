@@ -140,7 +140,7 @@ export default async function DashboardPage() {
             </Card>
           ) : null}
 
-          {gap && profile.target_role_id ? (
+          {gap && profile?.target_role_id ? (
             <ReadinessCard breakdown={readinessFor(user.id, profile.target_role_id)} roleTitle={gap.role.title} />
           ) : null}
 
