@@ -100,7 +100,7 @@ export default async function RoadmapPage({
           </div>
           <p className="small" style={{ margin: 0, lineHeight: 1.6 }}>{checkin.summary}</p>
           {checkin.finished || checkin.blocked ? (
-            <p className="tiny muted" style={{ margin: "8px 0 0" }}>
+            <p className="small muted" style={{ margin: "8px 0 0", textTransform: "none", letterSpacing: 0 }}>
               You reported: {checkin.finished || "nothing finished"}
               {checkin.blocked ? ` · blocked by ${checkin.blocked}` : ""}
             </p>
