@@ -105,6 +105,9 @@ recovers. Failures are logged to `ai_runs` with the model chain, so a fallback i
 
 Verified against Google AI Studio: `gemini-3.8-flash` was capacity-blocked (503) during testing, so the
 coach, gap and project explanations were served by `gemini-2.5-flash` with the badge naming that model.
+Confirmed on the deployed app too: asking the coach a real question returned a **✦ AI generated** answer
+citing the student's own 10h/week, 12-week horizon and current roadmap phase — while seeded messages keep
+their **⚙ Rules engine** badge, so the distinction stays visible in the demo.
 
 **What is AI-generated vs deterministic** is visible in the UI: every AI block carries a badge naming its provider and model, or says *deterministic engine* when the fallback path produced it. All AI output is validated with zod and repaired once before falling back, so malformed JSON cannot break a page. Each call is logged to `ai_runs` with feature, status, latency and model — so claims about AI usage are auditable.
 
