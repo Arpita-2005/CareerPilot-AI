@@ -39,7 +39,7 @@ export default async function ExportPage() {
       <PageHead
         eyebrow="Portable output"
         title="My readiness passport"
-        sub="A one-page summary you can print, save as PDF and attach to an internship application or share with a mentor."
+        lead="A one-page summary you can print, save as PDF and attach to an internship application or share with a mentor."
         actions={<PrintButton />}
       />
 
