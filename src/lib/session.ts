@@ -3,12 +3,12 @@ import { getSessionUser, type SessionUser } from "./auth";
 import { ensureSeeded } from "./seed";
 
 /** Ensures schema + taxonomy exist before any page or action touches the DB. */
-export async function boot(): void {
+export async function boot(): Promise<void> {
   await ensureSeeded();
 }
 
 export async function requireUser(): Promise<SessionUser> {
-  boot();
+  await boot();
   const user = await getSessionUser();
   if (!user) redirect("/login");
   return user;

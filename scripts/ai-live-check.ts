@@ -86,7 +86,7 @@ async function main() {
   }
 }
 
-(await main()).catch((error) => {
+main().catch((error: Error) => {
   console.error("FAILED:", error?.message ?? error);
   process.exit(1);
 });

@@ -434,8 +434,8 @@ Return JSON: {"answer": string, "citations": string[], "on_topic": boolean}`,
 
 function buildFallbackCoach(
   question: string,
-  gap: ReturnType<typeof latestGap>,
-  roadmap: ReturnType<typeof getRoadmap>,
+  gap: Awaited<ReturnType<typeof latestGap>>,
+  roadmap: Awaited<ReturnType<typeof getRoadmap>>,
 ): CoachReply {
   const q = question.toLowerCase();
   const citations: string[] = [];

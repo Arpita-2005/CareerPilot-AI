@@ -121,7 +121,7 @@ type Outcome = {
   projects: string[];
 };
 
-async function evaluate(userId: string, roleId: string, weeklyHours: number): Outcome {
+async function evaluate(userId: string, roleId: string, weeklyHours: number): Promise<Outcome> {
   const ranked = await rankRoles(userId);
   const gap = await buildGap(userId, roleId);
   const readiness = (gap as unknown as { readiness?: number }).readiness ?? 0;
