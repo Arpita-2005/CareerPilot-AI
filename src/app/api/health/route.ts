@@ -19,6 +19,17 @@ export async function GET() {
   let seedVersion: string | null = null;
   let counts: Record<string, number> = {};
   try {
+    const started = Date.now();
+    // Phase timings: connection setup is separate from warm query cost, so a
+    // slow page can be attributed to either instead of guessed at.
+    const pool = getPool();
+    const t0 = Date.now();
+    await pool.query("SELECT 1");
+    const firstQuery = Date.now() - t0;
+    const t1 = Date.now();
+    await pool.query("SELECT 1");
+    const warmQuery = Date.now() - t1;
+
     const row = await one<{
       skills: number;
       roles: number;
