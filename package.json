@@ -1,21 +1,29 @@
 {
   "name": "careerpilot-ai",
   "version": "1.0.0",
-  "description": "An AI-powered personalised career development platform that helps students discover career paths, assess skills, identify skill gaps, generate adaptive learning roadmaps, and prepare for industry opportunities.",
-  "main": "index.js",
+  "private": true,
+  "description": "AI-powered personalised career development platform: discovery, skill assessment, gap analysis, adaptive roadmaps, projects and progress tracking.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Arpita-2005/CareerPilot-AI.git"
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/Arpita-2005/CareerPilot-AI/issues"
-  },
-  "homepage": "https://github.com/Arpita-2005/CareerPilot-AI#readme"
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "postcss": "^8.5.23",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0"
+  }
 }
