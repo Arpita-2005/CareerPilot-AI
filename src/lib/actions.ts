@@ -6,6 +6,7 @@ import { all, nowIso, one, run, uid } from "./db";
 import { createSession, createUser, destroySession, findUserByEmail, verifyPassword } from "./auth";
 import { requireUser } from "./session";
 import { DEMO_EMAIL, DEMO_PASSWORD, ensureSeeded } from "./seed";
+import { ensureDemoJourney } from "./demo";
 import {
   buildGap,
   getProfile,
@@ -68,6 +69,7 @@ export async function loginAction(formData: FormData): Promise<void> {
   if (!user || !verifyPassword(password, user.password_hash)) redirect("/login?error=credentials");
 
   await createSession(user.id);
+  if (email === DEMO_EMAIL) ensureDemoJourney(user.id);
   const profile = getProfile(user.id);
   redirect(profile?.onboarded ? "/dashboard" : "/onboarding");
 }
@@ -77,6 +79,7 @@ export async function demoAction(): Promise<void> {
   const user = findUserByEmail(DEMO_EMAIL);
   if (!user) redirect("/login?error=credentials");
   await createSession(user.id);
+  ensureDemoJourney(user.id);
   redirect("/dashboard");
 }
 

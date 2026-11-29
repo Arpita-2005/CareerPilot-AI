@@ -1,0 +1,71 @@
+import { all, one } from "./db";
+import {
+  buildGap,
+  getProfile,
+  getRoadmap,
+  latestGap,
+  matchProjects,
+  planRoadmap,
+  recordAttempt,
+  saveGap,
+  saveProjectRecommendations,
+  saveRoadmap,
+  toggleTask,
+} from "./engine";
+
+/**
+ * A judge clicking "Enter demo account" should land on a student who is mid-journey,
+ * not an empty shell. Everything here runs through the same deterministic engine the
+ * product uses, so the demo state is reproducible and never hand-faked:
+ *  - assessment evidence across the question bank (varied, so real gaps remain)
+ *  - a gap analysis for the seeded target role
+ *  - a roadmap sized to the demo student's weekly hours
+ *  - project recommendations that close the top gaps
+ *  - a few completed tasks so progress, milestones and the passport are populated
+ *
+ * Idempotent: it only fills in what is missing, and it is called on demo sign-in.
+ */
+export function ensureDemoJourney(userId: string): void {
+  const profile = getProfile(userId);
+  const roleId = profile?.target_role_id;
+  if (!profile || !roleId) return;
+
+  const attemptCount = one<{ n: number }>("SELECT COUNT(*) AS n FROM attempts WHERE user_id = ?", [userId])?.n ?? 0;
+  if (attemptCount === 0) {
+    // Deliberately uneven scores: strong fundamentals, weak advanced topics.
+    const ratios = [0.9, 0.75, 0.5, 0.85, 0.4, 0.65, 0.3, 0.8, 0.55, 0.7];
+    const skills = all<{ skill_id: string; total: number }>(
+      "SELECT skill_id, COUNT(*) AS total FROM assessment_items GROUP BY skill_id ORDER BY skill_id",
+    );
+    const results = skills.map((row, index) => {
+      const total = Number(row.total) || 1;
+      const ratio = ratios[index % ratios.length];
+      const correct = Math.max(0, Math.min(total, Math.round(ratio * total)));
+      return { skill_id: row.skill_id, total, correct };
+    });
+    if (results.length > 0) recordAttempt(userId, results);
+  }
+
+  const gap = buildGap(userId, roleId);
+  const existingGap = latestGap(userId);
+  const gapId = existingGap?.id ?? saveGap(userId, gap);
+
+  if (!getRoadmap(userId)) {
+    const phases = planRoadmap(gap, profile.weekly_hours, profile.timeline_weeks);
+    const roadmapId = saveRoadmap(userId, roleId, gapId, profile.weekly_hours, profile.timeline_weeks, phases, {
+      generated_by: "rules",
+      model: "",
+      rationale: `Seeded demo plan: ${profile.weekly_hours} hours a week over ${profile.timeline_weeks} weeks, ordered so prerequisites land before what depends on them.`,
+    });
+
+    saveProjectRecommendations(userId, matchProjects(userId, roleId, 4));
+
+    // A couple of finished tasks make progress tracking, milestones and the
+    // public passport show real movement instead of zeros.
+    const firstTasks = all<{ id: string }>(
+      "SELECT id FROM tasks WHERE roadmap_id = ? ORDER BY idx LIMIT 3",
+      [roadmapId],
+    );
+    for (const task of firstTasks) toggleTask(userId, task.id);
+  }
+}
