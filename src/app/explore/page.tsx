@@ -77,7 +77,8 @@ export default async function ExplorePage() {
 
                   <div className="row small" style={{ gap: 14, flexWrap: "wrap", marginBottom: 10 }}>
                     <span className="muted">Demand: <strong style={{ color: "var(--ink)" }}>{role.demand}</strong></span>
-                    <span className="muted">Entry: <strong style={{ color: "var(--ink)" }}>{role.salary_band}</strong></span>
+                    <span className="muted">Entry (indicative): <strong style={{ color: "var(--ink)" }}>{role.salary_band}</strong></span>
+                    <span className="tiny muted"> · indicative campus/fresher range, updated Nov 2026 · varies by city and company</span>
                     <span className="muted">{role.skillsHave}/{role.skillsTotal} required skills started</span>
                   </div>
 
