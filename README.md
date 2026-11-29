@@ -20,6 +20,34 @@ personalises in plain language. When the model is unavailable the app still work
 
 ---
 
+## Screenshots
+
+Captured from the live app with the sample student profile.
+
+| Dashboard | Skill gaps |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard-1440.png) | ![Skill gap analysis](docs/screenshots/gap-1440.png) |
+
+| Roadmap | Projects |
+| --- | --- |
+| ![Personalised roadmap](docs/screenshots/roadmap-1440.png) | ![Project recommendations](docs/screenshots/projects-1440.png) |
+
+**Landing**
+
+![Landing page](docs/screenshots/landing-1440.png)
+
+**Login**
+
+![Login and sample student](docs/screenshots/login-1440.png)
+
+**Mobile (390px)**
+
+| Landing | Dashboard |
+| --- | --- |
+| ![Landing on mobile](docs/screenshots/landing-390.png) | ![Dashboard on mobile](docs/screenshots/dashboard-390.png) |
+
+---
+
 ## 1. The problem
 
 Students in Indian B.Tech and degree colleges are told to "learn coding" without being told *what* to
