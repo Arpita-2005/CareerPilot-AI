@@ -22,7 +22,8 @@ export default async function AboutPage() {
       <PageHead
         eyebrow="About"
         title="How CareerPilot AI works"
-        sub="What the rules engine decides, what the AI writes, and every tool involved."
+        sub=""
+        lead="What the rules engine decides, what the AI writes, and every tool involved."
       />
 
       <div className="grid grid-2">
