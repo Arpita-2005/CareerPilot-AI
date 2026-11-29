@@ -161,3 +161,48 @@ src/lib/ai.ts       provider-agnostic AI with validation and fallback
 src/lib/actions.ts  server actions (all mutations)
 src/lib/auth.ts     sessions, password hashing
 ```
+
+---
+
+## Reliability & explainability pass (rev 63)
+
+### Explainable readiness (Phase 4)
+
+`readinessFor()` no longer treats roadmap checkboxes as skill evidence. The score is built only from
+things a student can prove, and every component is shown in the UI (`src/components/readiness.tsx`):
+
+| Component | Weight | What it measures |
+|---|---|---|
+| Requirement coverage | 0.55 | Role requirement weight covered by current effective skill levels |
+| Demonstrated proficiency | 0.30 | Assessed levels count fully; self-ratings count at half |
+| Project evidence | 0.15 | Completed projects whose skills cover role requirements |
+
+**Plan momentum** (share of roadmap tasks done) is displayed as information but carries **zero weight**,
+so clicking tasks cannot inflate readiness. Readiness appears on the dashboard and the gap analysis page
+with a per-component breakdown.
+
+### Demo reliability (Phase 6)
+
+- Every long-running action uses `SubmitButton` / `TaskToggle` (`src/components/submit.tsx`), which shows a
+  spinner, disables itself while pending, and prevents duplicate submissions of expensive AI calls.
+- `src/app/loading.tsx` streams a skeleton for the force-dynamic routes.
+- `src/app/error.tsx` and `src/app/not-found.tsx` replace the framework defaults; the 404 also explains the
+  difference between a missing page and a Career Passport that has not been made public.
+
+### AI transparency
+
+- Content provenance is shown next to generated text (`AiTag`), and the gap page states explicitly that
+  scores come from the rules engine.
+- The **"How this was generated"** panel (`src/components/ai-log.tsx`) reads the `ai_runs` audit log and lists
+  each model call with provider, model, latency and outcome, or says plainly that no model call was made.
+
+### Known limitations
+
+1. **Live model calls require a key.** Set `LLM_API_KEY` (optionally `LLM_MODEL`, `LLM_BASE_URL`) in
+   Settings → Environment variables. Without it the app runs the deterministic, clearly labelled fallback
+   engine — no feature is broken, but generated text is rules-based.
+2. **Persistence is ephemeral on the Free plan.** Storage is a single SQLite file; the Free plan has no
+   persistent disk, so data resets on redeploy. Connect Supabase (Settings → Supabase) or provide a
+   PostgreSQL `DATABASE_URL` to make student data durable. This is the top remaining item.
+3. Career recommendation rationale, project rationale and learning-activity descriptions are still
+   templated rather than model-generated.
