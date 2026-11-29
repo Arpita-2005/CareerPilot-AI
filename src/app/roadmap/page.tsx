@@ -2,16 +2,22 @@ import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, getRoadmap, latestRevision } from "@/lib/engine";
+import { latestCheckin } from "@/lib/engagement";
 import { getNotes } from "@/lib/ai";
 import { ExplainNotesButton, NoteBlock } from "@/components/ai-notes";
 import { generateRoadmapAction, replanAction, toggleTaskAction } from "@/lib/actions";
+import { weeklyCheckinAction } from "@/lib/engagement-actions";
 import { SubmitButton, TaskToggle } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
 
-export default async function RoadmapPage({ searchParams }: { searchParams: Promise<{ replanned?: string }> }) {
+export default async function RoadmapPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ replanned?: string; checkin?: string; added?: string }>;
+}) {
   const user = await requireUser();
-  const { replanned } = await searchParams;
+  const { replanned, checkin: checkinFlag, added } = await searchParams;
   const profile = await getProfile(user.id);
   const roadmap = await getRoadmap(user.id);
 
@@ -41,6 +47,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   }
 
   const revision = await latestRevision(roadmap.id);
+  const checkin = await latestCheckin(user.id);
   const notes = await getNotes(user.id, "task");
   const pct = roadmap.totals.tasks > 0 ? Math.round((roadmap.totals.done / roadmap.totals.tasks) * 100) : 0;
   const capacityHours = roadmap.weekly_hours * roadmap.timeline_weeks;
@@ -71,6 +78,32 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
           ) : null}
           {revision.removed.length > 0 ? (
             <p className="small diff-remove" style={{ margin: "4px 0 0" }}>− removed: {revision.removed.slice(0, 4).join(", ")}</p>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {added ? (
+        <Card className="card-flat" style={{ marginBottom: 16, borderColor: "rgba(74,222,128,0.4)" }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <Badge tone="good">Added</Badge>
+            <span className="small muted">The coach&apos;s suggestion is now a tracked task in your current phase.</span>
+          </div>
+        </Card>
+      ) : null}
+
+      {checkin ? (
+        <Card style={{ marginBottom: 16, borderColor: "rgba(124,140,255,0.4)" }}>
+          <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+            <Badge tone="ai">Weekly check-in</Badge>
+            <span className="tiny muted">{new Date(checkin.created_at).toLocaleDateString()}</span>
+            {checkinFlag ? <span className="tiny muted">just now</span> : null}
+          </div>
+          <p className="small" style={{ margin: 0, lineHeight: 1.6 }}>{checkin.summary}</p>
+          {checkin.finished || checkin.blocked ? (
+            <p className="tiny muted" style={{ margin: "8px 0 0" }}>
+              You reported: {checkin.finished || "nothing finished"}
+              {checkin.blocked ? ` · blocked by ${checkin.blocked}` : ""}
+            </p>
           ) : null}
         </Card>
       ) : null}
@@ -120,6 +153,58 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
         </form>
       </Card>
 
+      <div id="checkin">
+        <Card className="card-flat" style={{ margin: "0 0 16px" }}>
+          <div className="row" style={{ gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0, fontSize: "1rem" }}>Weekly check-in</h2>
+            <Badge tone="ai">2 minutes</Badge>
+          </div>
+          <p className="small muted" style={{ margin: "0 0 12px" }}>
+            Three questions. Your plan re-scales around the hours you really have next week, and the AI explains what changed.
+          </p>
+          <form action={weeklyCheckinAction} className="stack-sm">
+            <div className="field" style={{ margin: 0 }}>
+              <label className="label" htmlFor="finished">
+                What did you finish?
+              </label>
+              <input
+                className="input"
+                id="finished"
+                name="finished"
+                maxLength={500}
+                placeholder="Finished the Python basics tasks and two quiz checks"
+              />
+            </div>
+            <div className="field" style={{ margin: 0 }}>
+              <label className="label" htmlFor="blocked">
+                What blocked you?
+              </label>
+              <input className="input" id="blocked" name="blocked" maxLength={500} placeholder="Exams for three weeks" />
+            </div>
+            <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div className="field" style={{ margin: 0 }}>
+                <label className="label" htmlFor="hours_next">
+                  Hours available next week
+                </label>
+                <input
+                  className="input"
+                  id="hours_next"
+                  name="hours_next"
+                  type="number"
+                  min={2}
+                  max={40}
+                  defaultValue={roadmap.weekly_hours}
+                  style={{ width: 140 }}
+                />
+              </div>
+              <SubmitButton className="btn btn-primary" pendingLabel="Re-planning…">
+                Submit check-in →
+              </SubmitButton>
+            </div>
+          </form>
+        </Card>
+      </div>
+
       {overBy > 0 ? (
         <Card className="card-flat" style={{ marginBottom: 16, borderColor: "rgba(251,191,36,0.45)" }}>
           <div className="row" style={{ gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
@@ -165,7 +250,12 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
                 {phase.tasks.map((task) => {
                   const done = task.status === "done";
                   return (
-                    <form key={task.id} action={toggleTaskAction} className={`task ${done ? "task-done" : ""}`}>
+                    <form
+                      key={task.id}
+                      id={`task-${task.id}`}
+                      action={toggleTaskAction}
+                      className={`task ${done ? "task-done" : ""}`}
+                    >
                       <input type="hidden" name="taskId" value={task.id} />
                       <TaskToggle done={done} />
                       <div style={{ flex: 1 }}>
