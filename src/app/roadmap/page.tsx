@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag, StepDots } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, getRoadmap, latestRevision } from "@/lib/engine";
 import { latestCheckin } from "@/lib/engagement";
@@ -57,7 +57,7 @@ export default async function RoadmapPage({
   return (
     <Shell user={user} active="/roadmap">
       <PageHead
-        eyebrow={`Version ${roadmap.version} · ${roadmap.role.title}`}
+        eyebrow="Your plan"
         title="Your roadmap"
         lead="Tick tasks as you finish them. If life changes, re-plan instead of abandoning the goal."
       />
@@ -121,7 +121,7 @@ export default async function RoadmapPage({
             <p className="lead" style={{ margin: 0 }}>{roadmap.rationale}</p>
           </div>
           <div style={{ minWidth: 200 }}>
-            <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>Progress</div>
+            <div className="small muted">Progress</div>
             <div className="kpi" style={{ margin: "6px 0 8px" }}>{pct}%</div>
             <Meter value={pct} good={pct >= 50} />
             <div className="tiny muted" style={{ marginTop: 8 }}>
