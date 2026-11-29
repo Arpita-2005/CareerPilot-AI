@@ -2,8 +2,8 @@
 
 # ---- build stage -----------------------------------------------------------
 FROM node:24-alpine AS builder
-# better-sqlite3 is a native module: the toolchain is needed to compile it when
-# no prebuilt binary exists for this Node ABI.
+# better-sqlite3 is a native module, so the toolchain is required when no
+# prebuilt binary exists for this Node ABI.
 RUN echo "os-refresh 2026-11-29" && apk upgrade --no-cache \
  && apk add --no-cache libc6-compat python3 make g++
 WORKDIR /app
@@ -12,7 +12,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-COPY . .
+# Copy only project sources: the host node_modules must never enter the image,
+# because its native binaries are built for a different libc.
+COPY next.config.ts tsconfig.json postcss.config.mjs ./
+COPY src ./src
+COPY public ./public
 RUN npm run build
 
 # ---- runtime stage ---------------------------------------------------------
