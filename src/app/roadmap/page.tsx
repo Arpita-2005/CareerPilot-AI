@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, getRoadmap, latestRevision } from "@/lib/engine";
+import { getNotes } from "@/lib/ai";
+import { ExplainNotesButton, NoteBlock } from "@/components/ai-notes";
 import { generateRoadmapAction, replanAction, toggleTaskAction } from "@/lib/actions";
 import { SubmitButton, TaskToggle } from "@/components/submit";
 
@@ -39,6 +41,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   }
 
   const revision = latestRevision(roadmap.id);
+  const notes = getNotes(user.id, "task");
   const pct = roadmap.totals.tasks > 0 ? Math.round((roadmap.totals.done / roadmap.totals.tasks) * 100) : 0;
 
   return (
@@ -143,6 +146,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
                           <span className="tiny muted">{task.est_hours}h</span>
                         </div>
                         <p className="small muted" style={{ margin: "4px 0 0", lineHeight: 1.5 }}>{task.description}</p>
+                        <NoteBlock note={notes[task.id]} />
                         {task.resource_url ? (
                           <a
                             className="tiny"

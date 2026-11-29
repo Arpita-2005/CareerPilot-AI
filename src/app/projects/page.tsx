@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getProfile, matchProjects } from "@/lib/engine";
+import { getNotes } from "@/lib/ai";
+import { ExplainNotesButton, NoteBlock } from "@/components/ai-notes";
 import { setProjectStatusAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
 
@@ -32,6 +34,7 @@ export default async function ProjectsPage() {
   }
 
   const matches = matchProjects(user.id, roleId, 6);
+  const notes = getNotes(user.id, "project");
 
   return (
     <Shell user={user} active="/projects">
@@ -58,6 +61,8 @@ export default async function ProjectsPage() {
                   <strong style={{ color: "var(--ink)" }}>Why this one: </strong>
                   {project.rationale}
                 </p>
+
+                <NoteBlock note={notes[project.id]} />
 
                 {project.closes.length > 0 ? (
                   <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
@@ -113,6 +118,13 @@ export default async function ProjectsPage() {
           />
         ) : null}
       </div>
+
+      <ExplainNotesButton
+        kind="project"
+        roleId={roleId}
+        label="Explain these projects with AI"
+        hint="Gap impact stays computed; the model explains how each project proves the gap is closed."
+      />
 
       <Card className="card-flat" style={{ marginTop: 18 }}>
         <p className="small muted" style={{ margin: 0 }}>

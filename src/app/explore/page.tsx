@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { getInterests, getProfile, prettyInterest, rankRoles } from "@/lib/engine";
+import { getNotes } from "@/lib/ai";
+import { ExplainNotesButton, NoteBlock } from "@/components/ai-notes";
 import { selectRoleAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
 
@@ -12,6 +14,7 @@ export default async function ExplorePage() {
   const profile = getProfile(user.id);
   const interests = getInterests(user.id);
   const roles = rankRoles(user.id);
+  const notes = getNotes(user.id, "role");
   const targetId = profile?.target_role_id ?? null;
 
   if (!profile?.onboarded) {
@@ -51,6 +54,12 @@ export default async function ExplorePage() {
         )}
       </div>
 
+      <ExplainNotesButton
+        kind="role"
+        label="Explain these matches with AI"
+        hint="Ranks stay computed by the rules engine; the model only explains why each career fits you."
+      />
+
       <div className="stack">
         {roles.map((role, index) => {
           const isTarget = role.id === targetId;
@@ -77,6 +86,8 @@ export default async function ExplorePage() {
                       <li key={reason}>• {reason}</li>
                     ))}
                   </ul>
+
+                  <NoteBlock note={notes[role.id]} />
 
                   {role.coreGaps.length > 0 ? (
                     <p className="small" style={{ margin: "10px 0 0" }}>
