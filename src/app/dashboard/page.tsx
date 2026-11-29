@@ -9,14 +9,6 @@ import { ReadinessRing } from "@/components/ring";
 
 export const dynamic = "force-dynamic";
 
-/** Level 0-5 → the four steps shown in the UI (None, Basic, Working, Strong). */
-export function stepForLevel(level: number): number {
-  if (level <= 0) return 0;
-  if (level <= 2) return 1;
-  if (level === 3) return 2;
-  return 3;
-}
-
 function greeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";

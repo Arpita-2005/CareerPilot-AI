@@ -5,6 +5,14 @@
  * it. It carries an accessible label so the value is readable to a screen reader
  * instead of existing only as an SVG stroke.
  */
+/** Level 0-5 → the four steps shown in the UI (None, Basic, Working, Strong). */
+export function levelStep(level: number): number {
+  if (level <= 0) return 0;
+  if (level <= 2) return 1;
+  if (level === 3) return 2;
+  return 3;
+}
+
 export function ReadinessRing({
   value,
   size = 140,
