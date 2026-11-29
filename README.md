@@ -230,8 +230,19 @@ with a per-component breakdown.
 1. **Live model calls require a key.** Set `LLM_API_KEY` (optionally `LLM_MODEL`, `LLM_BASE_URL`) in
    Settings → Environment variables. Without it the app runs the deterministic, clearly labelled fallback
    engine — no feature is broken, but generated text is rules-based.
-2. **Persistence is ephemeral on the Free plan.** Storage is a single SQLite file; the Free plan has no
-   persistent disk, so data resets on redeploy. Connect Supabase (Settings → Supabase) or provide a
-   PostgreSQL `DATABASE_URL` to make student data durable. This is the top remaining item.
-3. Career recommendation rationale, project rationale and learning-activity descriptions are still
+2. **Persistence runs on Supabase PostgreSQL.** Storage moved off the old single-file SQLite database to
+   the connected Postgres instance (`src/lib/db.ts`, `pg` driver; 27 tables created by `src/lib/schema.ts`).
+   This was verified across a redeploy: `/api/health` reported the identical seeded journey
+   (`attempts: 18`, `roadmaps: 1`, 53 skills, 10 roles) before and after revision 113 rolled out, so student
+   profiles, assessments, roadmaps and project progress survive deployments. `DATABASE_URL` must stay
+   configured — the app fails loudly instead of falling back to temporary local storage that would silently
+   lose data. `GET /api/health` reports the mode, host, table count, seed version, row counts and query
+   timings, which makes persistence demonstrable during judging.
+3. **The first render after an idle period takes roughly 5–7 seconds.** The Supabase pooler is in
+   `ap-northeast-1`, so a cold TLS connection costs about 1.1s and a warm query about 166ms (both reported by
+   `/api/health` under `timings`). The schema batch no longer re-runs per request (it is recorded in `meta`),
+   demo sign-in no longer rebuilds the journey, and nav prefetching is off so eight authenticated renders no
+   longer compete for one vCPU. `src/app/loading.tsx` covers the remaining wait with a skeleton, and pages
+   are noticeably faster once the pool is warm. For a demo, open the dashboard once before presenting.
+4. Career recommendation rationale, project rationale and learning-activity descriptions are still
    templated rather than model-generated.
