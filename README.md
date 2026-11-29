@@ -113,6 +113,18 @@ npm run build && npm start
 
 Typecheck: `npm run typecheck`
 
+### Personalisation check (Phase 5)
+
+```bash
+DATA_DIR=/tmp/cp-phase5 npx tsx scripts/personalisation-check.ts
+```
+
+This builds three genuinely different students — an AI/ML aspirant, a full-stack aspirant and an
+undecided first-year — through the same engine the app uses, then asserts their top careers, skill
+gaps, first roadmap task and project picks actually differ. It runs against a throwaway SQLite file
+so it never touches real student data, and it exits non-zero if any two profiles collapse to the
+same plan, which keeps "personalisation" a tested claim rather than a slogan.
+
 ### Demo account
 
 - Email: `demo@careerpilot.ai`
