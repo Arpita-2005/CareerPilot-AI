@@ -202,15 +202,9 @@ export default async function ProjectsPage({
         kind="project"
         roleId={roleId}
         label="Explain these projects with AI"
-        hint="Gap impact stays computed; the model explains how each project proves the gap is closed."
+        hint="The AI only explains how each project closes a gap."
       />
 
-      <Card className="card-flat" style={{ marginTop: 18 }}>
-        <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>
-          Only a project marked <strong>Shipped</strong> with a working link and reflection counts toward the 15% project-evidence
-          part of your readiness score. Plan it and Building add no score — they are intentions, not evidence.
-        </p>
-      </Card>
     </Shell>
   );
 }

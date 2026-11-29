@@ -34,10 +34,10 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
   if (!roleId) {
     return (
       <Shell user={user} active="/interview">
-        <PageHead eyebrow="Interview practice" title="Practise the questions that expose your gaps" lead="Scored against a rubric." />
+        <PageHead eyebrow="Interview practice" title="Practise the questions that expose your gaps" lead="Answers are scored against a rubric." />
         <Empty
           title="Choose a target role first"
-          body="Practice questions are chosen to probe the skills your target role needs, so it needs a target."
+          body="Questions are picked for the skills your target role needs, so it needs a target."
           cta={<Link href="/explore" className="btn btn-primary">Explore career paths →</Link>}
         />
       </Shell>
@@ -57,7 +57,7 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
       <PageHead
         eyebrow="Interview practice"
         title="Practise the questions that expose your gaps"
-        lead="Questions are ordered so the ones targeting your current gaps come first. Answers are scored against a rubric, not on style alone."
+        lead="Questions target your current gaps. Answers are scored against a rubric."
       />
 
       <ErrorNote code={error} />
