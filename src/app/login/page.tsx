@@ -3,6 +3,7 @@ import { ErrorNote } from "@/components/ui";
 import { optionalUser } from "@/lib/session";
 import { demoAction, loginAction, signupAction } from "@/lib/actions";
 import { PasswordField } from "@/components/password-field";
+import { DemoAutoLogin } from "@/components/demo-auto";
 import { LoginArt } from "@/components/illustrations";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +65,12 @@ export default async function LoginPage({
           </div>
 
           <ErrorNote code={params.error} />
+
+          {params.demo === "1" && !user ? (
+            <div style={{ marginBottom: 16 }}>
+              <DemoAutoLogin />
+            </div>
+          ) : null}
 
           <form action={signup ? signupAction : loginAction} className="card stack">
             {signup ? (
