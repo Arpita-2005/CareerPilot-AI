@@ -1,11 +1,10 @@
-import { Shell, PageHead, Card, Badge, AiTag, Empty } from "@/components/ui";
+import { Shell, PageHead, Card, AiTag, Empty } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { all, parseJson } from "@/lib/db";
 import { getProfile, latestGap, getRoadmap } from "@/lib/engine";
 import { askCoachAction } from "@/lib/actions";
 import { addCoachTaskAction } from "@/lib/engagement-actions";
 import { SubmitButton, FormPending } from "@/components/submit";
-import { isAIEnabled, aiProviderLabel } from "@/lib/ai";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
