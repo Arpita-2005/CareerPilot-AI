@@ -103,6 +103,19 @@ CREATE TABLE IF NOT EXISTS attempts (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS assessment_state (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  skill_id TEXT NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'assess',
+  asked TEXT NOT NULL DEFAULT '[]',
+  answers TEXT NOT NULL DEFAULT '[]',
+  cursor INTEGER NOT NULL DEFAULT 2,
+  baseline_readiness INTEGER NOT NULL DEFAULT 0,
+  result TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS gap_analyses (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -288,4 +301,13 @@ CREATE INDEX IF NOT EXISTS idx_gap_user ON gap_analyses(user_id);
 CREATE INDEX IF NOT EXISTS idx_roadmaps_user ON roadmaps(user_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id);
 CREATE INDEX IF NOT EXISTS idx_coach_user ON coach_messages(user_id);
+CREATE INDEX IF NOT EXISTS idx_assessment_state_user ON assessment_state(user_id);
+
+-- Additive migrations: safe to re-run, keep existing rows intact.
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS role_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS checklist TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS judging TEXT NOT NULL DEFAULT '';
+ALTER TABLE project_recs ADD COLUMN IF NOT EXISTS evidence_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE project_recs ADD COLUMN IF NOT EXISTS reflection TEXT NOT NULL DEFAULT '';
+ALTER TABLE project_recs ADD COLUMN IF NOT EXISTS shipped_at TEXT;
 `;
