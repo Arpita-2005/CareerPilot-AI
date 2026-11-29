@@ -1029,7 +1029,7 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
     ),
   );
 
-  const scored = projects.map((project) => {
+  const scored = await Promise.all(projects.map(async (project) => {
     const skillIds = parseJson<string[]>(project.skills, []);
     const closes = skillIds.filter((id) => gapSkillIds.has(id));
     const known = skillIds.filter((id) => (levels.get(id)?.effective_level ?? 0) >= 2).length;
@@ -1039,10 +1039,10 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
         : skillIds.reduce((sum, id) => sum + (levels.get(id)?.effective_level ?? 0), 0) / skillIds.length;
     // Reward projects that close real gaps while staying achievable at the student's level.
     const score = closes.length * 3 + known * 1.5 + (3 - Math.abs(project.level - Math.max(1, Math.round(avgLevel)))) * 2;
-    const skillNames = skillIds.map(nameOfSkill);
+    const skillNames = await Promise.all(skillIds.map(nameOfSkill));
     const rationale =
       closes.length > 0
-        ? `Closes ${closes.map(nameOfSkill).join(", ")} — the highest-priority gaps for ${gap.role.title}.`
+        ? `Closes ${(await Promise.all(closes.map(nameOfSkill))).join(", ")} — the highest-priority gaps for ${gap.role.title}.`
         : `Builds on ${skillNames.slice(0, 2).join(" and ")} you already have, which strengthens your portfolio evidence.`;
     return {
       ...project,
@@ -1051,11 +1051,11 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
       deliverables: parseJson<string[]>(project.deliverables, []),
       rubric: parseJson<string[]>(project.rubric, []),
       rationale,
-      closes: closes.map(nameOfSkill),
+      closes: await Promise.all(closes.map(nameOfSkill)),
       score,
       status: statuses.get(project.id) ?? "suggested",
     };
-  });
+  }));
 
   return scored.sort((a, b) => b.score - a.score).slice(0, limit);
 }
@@ -1063,12 +1063,12 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
 export async function saveProjectRecommendations(userId: string, matches: ProjectMatch[]): Promise<void> {
   await tx(async () => {
     await run("DELETE FROM project_recs WHERE user_id = ?", [userId]);
-    matches.forEach(async (match, idx) => {
+    for (const [idx, match] of matches.entries()) {
       await run(
         "INSERT INTO project_recs (id, user_id, project_id, rationale, gap_skills, rank, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [uid("pr"), userId, match.id, match.rationale, JSON.stringify(match.closes), idx + 1, match.status, nowIso()],
       );
-    });
+    }
   });
 }
 
