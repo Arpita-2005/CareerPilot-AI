@@ -263,6 +263,20 @@ CREATE TABLE IF NOT EXISTS interview_practice (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS checkins (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  week_of TEXT NOT NULL,
+  finished TEXT NOT NULL DEFAULT '',
+  blocked TEXT NOT NULL DEFAULT '',
+  hours_next INTEGER NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT '',
+  generated_by TEXT NOT NULL DEFAULT 'rules',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_checkins_user ON checkins(user_id);
+
 CREATE TABLE IF NOT EXISTS ai_runs (
   id TEXT PRIMARY KEY,
   user_id TEXT,
