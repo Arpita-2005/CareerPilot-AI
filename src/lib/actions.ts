@@ -421,4 +421,3 @@ export async function togglePassportAction(): Promise<void> {
   revalidatePath(`/passport/${slug}`);
 }
 
-export { DEMO_EMAIL, DEMO_PASSWORD };
