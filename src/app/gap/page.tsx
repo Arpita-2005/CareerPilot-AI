@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
-import { getProfile, impactLabel, latestGap, levelWord, readinessFor, resourcesForSkill } from "@/lib/engine";
+import { getProfile, impactLabel, latestGap, learnedSkillIds, levelWord, readinessFor, resourcesForSkill } from "@/lib/engine";
 import { analyzeGapAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
 import { ReadinessCard } from "@/components/readiness";
@@ -110,6 +110,8 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
           {(await Promise.all(gap.gaps.map(async (item) => {
             const resources = await resourcesForSkill(item.skill_id);
             const impact = impactLabel(item.priority);
+            // Studied but not yet proven: a ticked task must not read as a closed gap.
+            const learned = (await learnedSkillIds(user.id)).has(item.skill_id);
             return (
               <div key={item.skill_id} className="card card-flat" style={{ padding: 16 }}>
                 <div className="spread" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
@@ -120,6 +122,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                         <Badge tone={impact === "High" ? "bad" : impact === "Medium" ? "warn" : ""}>{impact} impact</Badge>
                       </span>
                       {item.is_core ? <Badge>core</Badge> : null}
+                      {learned ? <Badge tone="warn">Learned — verify with a quick quiz</Badge> : null}
                     </div>
                     <div className="tiny muted">
                       {item.category} · importance {item.importance}/5 · you are at {levelWord(item.effective_level)}, role needs{" "}
@@ -145,7 +148,9 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                   <div style={{ minWidth: 160, flex: "0 0 auto" }}>
                     <Meter value={(item.effective_level / 5) * 100} good={false} />
                     <div className="tiny muted" style={{ marginTop: 6, textAlign: "right" }}>
-                      {levelWord(item.effective_level)} → needs {levelWord(item.required_level)}
+                      {learned
+                        ? `learned · ${levelWord(item.required_level)} not yet verified`
+                        : `${levelWord(item.effective_level)} → needs ${levelWord(item.required_level)}`}
                     </div>
                   </div>
                 </div>
