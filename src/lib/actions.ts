@@ -1,0 +1,424 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { all, nowIso, one, run, uid } from "./db";
+import { createSession, createUser, destroySession, findUserByEmail, verifyPassword } from "./auth";
+import { requireUser } from "./session";
+import { DEMO_EMAIL, DEMO_PASSWORD, ensureSeeded } from "./seed";
+import {
+  buildGap,
+  getProfile,
+  latestGap,
+  matchProjects,
+  planRoadmap,
+  saveGap,
+  saveProjectRecommendations,
+  saveRevision,
+  saveRoadmap,
+  toggleTask,
+  diffRoadmaps,
+  getRoadmap,
+  upsertSkill,
+  recordAttempt,
+  interviewQuestions,
+} from "./engine";
+import { coachAnswer, explainGap, explainRoadmap, scoreInterviewAnswer } from "./ai";
+
+function text(formData: FormData, key: string, fallback = ""): string {
+  const value = formData.get(key);
+  return typeof value === "string" && value.trim() ? value.trim() : fallback;
+}
+
+function int(formData: FormData, key: string, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseInt(text(formData, key), 10);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+/* ------------------------------------------------------------------- auth */
+
+export async function logoutAction(): Promise<void> {
+  await destroySession();
+  redirect("/");
+}
+
+export async function signupAction(formData: FormData): Promise<void> {
+  ensureSeeded();
+  const email = text(formData, "email").toLowerCase();
+  const name = text(formData, "name");
+  const password = String(formData.get("password") ?? "");
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect("/login?mode=signup&error=email");
+  if (password.length < 8) redirect("/login?mode=signup&error=password");
+  if (findUserByEmail(email)) redirect("/login?mode=signup&error=exists");
+
+  const userId = createUser(email, password, name);
+  await createSession(userId);
+  redirect("/onboarding");
+}
+
+export async function loginAction(formData: FormData): Promise<void> {
+  ensureSeeded();
+  const email = text(formData, "email").toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  if (!email || !password) redirect("/login?error=missing");
+
+  const user = findUserByEmail(email);
+  if (!user || !verifyPassword(password, user.password_hash)) redirect("/login?error=credentials");
+
+  await createSession(user.id);
+  const profile = getProfile(user.id);
+  redirect(profile?.onboarded ? "/dashboard" : "/onboarding");
+}
+
+export async function demoAction(): Promise<void> {
+  ensureSeeded();
+  const user = findUserByEmail(DEMO_EMAIL);
+  if (!user) redirect("/login?error=credentials");
+  await createSession(user.id);
+  redirect("/dashboard");
+}
+
+/* ------------------------------------------------------------- onboarding */
+
+export async function saveProfileAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const interests = formData.getAll("interests").filter((value): value is string => typeof value === "string");
+  const knownSkills = formData.getAll("known_skills").filter((value): value is string => typeof value === "string");
+
+  run(
+    `UPDATE profiles SET
+        full_name = ?, education_level = ?, degree = ?, field_of_study = ?, year_of_study = ?,
+        weekly_hours = ?, timeline_weeks = ?, goal_status = ?, onboarded = 1, updated_at = ?
+      WHERE user_id = ?`,
+    [
+      text(formData, "full_name", user.name),
+      text(formData, "education_level", "B.Tech"),
+      text(formData, "degree"),
+      text(formData, "field_of_study"),
+      int(formData, "year_of_study", 2, 1, 6),
+      int(formData, "weekly_hours", 10, 2, 40),
+      int(formData, "timeline_weeks", 12, 4, 40),
+      text(formData, "goal_status", "unsure"),
+      nowIso(),
+      user.id,
+    ],
+  );
+
+  run("DELETE FROM profile_interests WHERE user_id = ?", [user.id]);
+  for (const interest of interests) {
+    run("INSERT OR REPLACE INTO profile_interests (user_id, interest, weight) VALUES (?, ?, 1)", [user.id, interest]);
+  }
+
+  // Self-ratings are the honest starting point before any assessment exists.
+  for (const skillId of knownSkills) {
+    upsertSkill(user.id, skillId, { self_rating: 3 });
+  }
+
+  run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    uid("ev"),
+    user.id,
+    "profile_completed",
+    user.id,
+    "Completed your career profile",
+    JSON.stringify({ interests: interests.length }),
+    nowIso(),
+  ]);
+
+  revalidatePath("/explore");
+  redirect("/explore");
+}
+
+export async function selectRoleAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const roleId = text(formData, "roleId");
+  if (!roleId) redirect("/explore");
+
+  run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
+  run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    uid("ev"),
+    user.id,
+    "role_selected",
+    roleId,
+    `Set target role: ${one<{ title: string }>("SELECT title FROM career_roles WHERE id = ?", [roleId])?.title ?? roleId}`,
+    "{}",
+    nowIso(),
+  ]);
+
+  revalidatePath("/gap");
+  redirect("/assessment");
+}
+
+/* ------------------------------------------------------------------- gap */
+
+export async function analyzeGapAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const profile = getProfile(user.id);
+  const roleId = text(formData, "roleId") || profile?.target_role_id || "";
+  if (!roleId) redirect("/explore");
+
+  if (roleId !== profile?.target_role_id) {
+    run("UPDATE profiles SET target_role_id = ?, updated_at = ? WHERE user_id = ?", [roleId, nowIso(), user.id]);
+  }
+
+  const gap = buildGap(user.id, roleId);
+  const narrative = await explainGap(user.id, gap);
+  const gapId = saveGap(user.id, {
+    ...gap,
+    narrative: narrative.narrative,
+    identified_gap: narrative.identified_gap,
+    next_step: narrative.next_step,
+    generated_by: narrative.generated_by,
+    model: narrative.model,
+  });
+
+  saveProjectRecommendations(user.id, matchProjects(user.id, roleId, 4));
+
+  revalidatePath("/gap");
+  revalidatePath("/projects");
+  redirect(`/gap?analysis=${gapId}`);
+}
+
+/* ------------------------------------------------------------- assessment */
+
+export async function submitAssessmentAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const items = all<{ id: string; skill_id: string; answer_index: number }>(
+    "SELECT id, skill_id, answer_index FROM assessment_items",
+  );
+
+  const aggregate = new Map<string, { correct: number; total: number }>();
+  for (const item of items) {
+    const raw = formData.get(`item:${item.id}`);
+    if (raw === null) continue;
+    const entry = aggregate.get(item.skill_id) ?? { correct: 0, total: 0 };
+    entry.total += 1;
+    if (Number(raw) === item.answer_index) entry.correct += 1;
+    aggregate.set(item.skill_id, entry);
+  }
+
+  const results = [...aggregate.entries()].map(([skill_id, value]) => ({ skill_id, ...value }));
+  if (results.length > 0) recordAttempt(user.id, results);
+
+  const profile = getProfile(user.id);
+  if (profile?.target_role_id) {
+    const gap = buildGap(user.id, profile.target_role_id);
+    saveGap(user.id, gap);
+    saveProjectRecommendations(user.id, matchProjects(user.id, profile.target_role_id, 4));
+  }
+
+  revalidatePath("/gap");
+  revalidatePath("/dashboard");
+  redirect("/gap?assessed=1");
+}
+
+/* ---------------------------------------------------------------- roadmap */
+
+async function buildAndSaveRoadmap(userId: string, roleId: string, weeklyHours: number, timelineWeeks: number) {
+  const gap = buildGap(userId, roleId);
+  const phases = planRoadmap(gap, weeklyHours, timelineWeeks);
+  const rationale = await explainRoadmap(
+    userId,
+    gap.role.title,
+    phases.map((phase) => ({
+      title: phase.title,
+      week_start: phase.week_start,
+      week_end: phase.week_end,
+      focus: phase.focus,
+      tasks: phase.tasks.map((task) => ({ title: task.title, est_hours: task.est_hours })),
+    })),
+    weeklyHours,
+    timelineWeeks,
+  );
+  const roadmapId = saveRoadmap(userId, roleId, latestGap(userId)?.id ?? null, weeklyHours, timelineWeeks, phases, {
+    generated_by: rationale.generated_by,
+    model: rationale.model,
+    rationale: rationale.rationale,
+  });
+  return roadmapId;
+}
+
+export async function generateRoadmapAction(): Promise<void> {
+  const user = await requireUser();
+  const profile = getProfile(user.id);
+  const roleId = profile?.target_role_id;
+  if (!roleId) redirect("/explore");
+
+  await buildAndSaveRoadmap(user.id, roleId, profile.weekly_hours, profile.timeline_weeks);
+
+  revalidatePath("/roadmap");
+  revalidatePath("/dashboard");
+  redirect("/roadmap?generated=1");
+}
+
+export async function replanAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const profile = getProfile(user.id);
+  const roleId = profile?.target_role_id;
+  if (!roleId) redirect("/explore");
+
+  const weeklyHours = int(formData, "weekly_hours", profile.weekly_hours, 2, 40);
+  const timelineWeeks = int(formData, "timeline_weeks", profile.timeline_weeks, 4, 40);
+  const reason = text(formData, "reason", "Availability changed");
+
+  const before = getRoadmap(user.id);
+  run("UPDATE profiles SET weekly_hours = ?, timeline_weeks = ?, updated_at = ? WHERE user_id = ?", [
+    weeklyHours,
+    timelineWeeks,
+    nowIso(),
+    user.id,
+  ]);
+
+  const roadmapId = await buildAndSaveRoadmap(user.id, roleId, weeklyHours, timelineWeeks);
+  const after = getRoadmap(user.id, roadmapId);
+  if (before && after) {
+    saveRevision(roadmapId, diffRoadmaps(before, after, reason));
+  }
+
+  revalidatePath("/roadmap");
+  redirect("/roadmap?replanned=1");
+}
+
+export async function toggleTaskAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const taskId = text(formData, "taskId");
+  if (taskId) toggleTask(user.id, taskId);
+  revalidatePath("/roadmap");
+  revalidatePath("/dashboard");
+}
+
+/* --------------------------------------------------------------- projects */
+
+export async function setProjectStatusAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const projectId = text(formData, "projectId");
+  const status = text(formData, "status", "suggested");
+  if (!projectId) redirect("/projects");
+
+  run("UPDATE project_recs SET status = ? WHERE user_id = ? AND project_id = ?", [status, user.id, projectId]);
+
+  if (status === "built") {
+    const project = one<{ title: string; skills: string }>("SELECT title, skills FROM projects WHERE id = ?", [projectId]);
+    run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+      uid("ev"),
+      user.id,
+      "project_built",
+      projectId,
+      `Shipped project: ${project?.title ?? projectId}`,
+      "{}",
+      nowIso(),
+    ]);
+    if (project) {
+      for (const skillId of JSON.parse(project.skills) as string[]) {
+        const row = one<{ evidence: number }>("SELECT evidence FROM profile_skills WHERE user_id = ? AND skill_id = ?", [
+          user.id,
+          skillId,
+        ]);
+        if (row) upsertSkill(user.id, skillId, { evidence: Math.min(3, row.evidence + 1) });
+      }
+    }
+  }
+
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
+}
+
+/* ------------------------------------------------------------------ coach */
+
+export async function askCoachAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const question = text(formData, "question");
+  if (!question) redirect("/coach");
+
+  run("INSERT INTO coach_messages (id, user_id, role, content, citations, generated_by, created_at) VALUES (?, ?, 'user', ?, '[]', 'user', ?)", [
+    uid("msg"),
+    user.id,
+    question.slice(0, 600),
+    nowIso(),
+  ]);
+
+  const reply = await coachAnswer(user.id, question.slice(0, 600));
+
+  run("INSERT INTO coach_messages (id, user_id, role, content, citations, generated_by, created_at) VALUES (?, ?, 'assistant', ?, ?, ?, ?)", [
+    uid("msg"),
+    user.id,
+    reply.answer,
+    JSON.stringify(reply.citations),
+    reply.generated_by,
+    nowIso(),
+  ]);
+
+  revalidatePath("/coach");
+}
+
+/* -------------------------------------------------------------- interview */
+
+export async function practiceAnswerAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const questionId = text(formData, "questionId");
+  const answer = text(formData, "answer");
+  if (!questionId || answer.length < 10) redirect("/interview?error=short");
+
+  const question = one<{ id: string; prompt: string; rubric: string; skill_id: string }>(
+    "SELECT id, prompt, rubric, skill_id FROM interview_questions WHERE id = ?",
+    [questionId],
+  );
+  if (!question) redirect("/interview");
+
+  const feedback = await scoreInterviewAnswer(user.id, question.prompt, question.rubric, answer);
+
+  run("INSERT INTO interview_practice (id, user_id, question_id, answer, feedback, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    uid("iv"),
+    user.id,
+    questionId,
+    answer,
+    JSON.stringify({
+      strengths: feedback.strengths,
+      improvements: feedback.improvements,
+      outline: feedback.model_answer_outline,
+      generated_by: feedback.generated_by,
+      model: feedback.model,
+    }),
+    feedback.score,
+    nowIso(),
+  ]);
+
+  run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    uid("ev"),
+    user.id,
+    "interview_practice",
+    questionId,
+    `Practised interview answer (${feedback.score}/5)`,
+    "{}",
+    nowIso(),
+  ]);
+
+  revalidatePath("/interview");
+}
+
+export async function suggestQuestionsAction(): Promise<void> {
+  const user = await requireUser();
+  const profile = getProfile(user.id);
+  if (!profile?.target_role_id) redirect("/explore");
+  interviewQuestions(user.id, profile.target_role_id, 6);
+  revalidatePath("/interview");
+}
+
+/* --------------------------------------------------------------- passport */
+
+export async function togglePassportAction(): Promise<void> {
+  const user = await requireUser();
+  const profile = getProfile(user.id);
+  const slug = profile?.public_slug || `student-${user.id.slice(-6)}`;
+  run("UPDATE profiles SET public_slug = ?, passport_public = ?, updated_at = ? WHERE user_id = ?", [
+    slug,
+    profile?.passport_public ? 0 : 1,
+    nowIso(),
+    user.id,
+  ]);
+  revalidatePath("/dashboard");
+  revalidatePath(`/passport/${slug}`);
+}
+
+export { DEMO_EMAIL, DEMO_PASSWORD };
