@@ -51,7 +51,7 @@ export default async function ProjectsPage({
       <PageHead
         title="Projects"
         lead="Each project closes a specific gap and gives you something to show."
-        action={
+        actions={
           <ExplainNotesButton
             kind="project"
             roleId={roleId}
