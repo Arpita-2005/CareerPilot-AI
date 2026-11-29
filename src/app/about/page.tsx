@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Shell, PageHead, Card } from "@/components/ui";
 import { optionalUser } from "@/lib/session";
 import { isAIEnabled } from "@/lib/ai";

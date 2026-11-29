@@ -18,8 +18,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
       <div className="card" style={{ maxWidth: 560, margin: "48px auto", textAlign: "center" }}>
         <h1 style={{ fontSize: "1.3rem", margin: "0 0 8px" }}>This page could not load</h1>
         <p className="small muted" style={{ margin: "0 0 18px", lineHeight: 1.6 }}>
-          Your saved profile, assessment results and roadmap are safe. Retry the page — if it keeps failing, the database may be
-          briefly unreachable and a retry in a minute usually clears it.
+          Your saved profile, results and roadmap are safe. Retry the page — if it keeps failing, wait a minute and try again.
         </p>
         <button className="btn btn-primary" type="button" onClick={() => reset()}>
           Retry
