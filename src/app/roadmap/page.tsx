@@ -43,6 +43,9 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   const revision = await latestRevision(roadmap.id);
   const notes = await getNotes(user.id, "task");
   const pct = roadmap.totals.tasks > 0 ? Math.round((roadmap.totals.done / roadmap.totals.tasks) * 100) : 0;
+  const capacityHours = roadmap.weekly_hours * roadmap.timeline_weeks;
+  const overBy = Math.max(0, roadmap.totals.hours - capacityHours);
+  const neededWeeks = Math.max(1, Math.ceil(roadmap.totals.hours / Math.max(1, roadmap.weekly_hours)));
 
   return (
     <Shell user={user} active="/roadmap">
@@ -76,7 +79,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
         <div className="spread" style={{ gap: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div style={{ maxWidth: 600 }}>
             <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-              <AiTag generatedBy={roadmap.generated_by} model={roadmap.model} />
+              <AiTag generatedBy={roadmap.generated_by} />
               <Badge>{roadmap.weekly_hours} h/week</Badge>
               <Badge>{roadmap.timeline_weeks} weeks</Badge>
             </div>
@@ -117,6 +120,31 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
         </form>
       </Card>
 
+      {overBy > 0 ? (
+        <Card className="card-flat" style={{ marginBottom: 16, borderColor: "rgba(251,191,36,0.45)" }}>
+          <div className="row" style={{ gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+            <Badge tone="warn">Timeline too tight</Badge>
+            <strong style={{ fontSize: "0.95rem" }}>
+              This needs about {neededWeeks} weeks at {roadmap.weekly_hours} h/week
+            </strong>
+          </div>
+          <p className="small muted" style={{ margin: "0 0 12px", lineHeight: 1.55 }}>
+            The plan totals {roadmap.totals.hours} hours, but {roadmap.weekly_hours} h/week × {roadmap.timeline_weeks} weeks is{" "}
+            {capacityHours} hours — {overBy} hours short. Extend the timeline or raise your weekly hours. Nothing you have already
+            finished is lost.
+          </p>
+          <form action={replanAction} className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <input type="hidden" name="weekly_hours" value={roadmap.weekly_hours} />
+            <input type="hidden" name="timeline_weeks" value={neededWeeks} />
+            <input type="hidden" name="reason" value="Extend the timeline so the plan fits the hours I really have" />
+            <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Extending…">
+              Extend to {neededWeeks} weeks →
+            </SubmitButton>
+            <span className="tiny muted">or lower the hours below and we will rescale instead</span>
+          </form>
+        </Card>
+      ) : null}
+
       <div className="stack">
         {roadmap.phases.map((phase) => {
           const phaseDone = phase.tasks.filter((task) => task.status === "done").length;
@@ -124,7 +152,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
             <Card key={phase.id}>
               <div className="spread" style={{ gap: 12, flexWrap: "wrap", marginBottom: 6 }}>
                 <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                  <span className="badge badge-rules">Phase {phase.idx}</span>
+                  <span className="badge badge-rules">Phase {phase.idx + 1}</span>
                   <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{phase.title}</h2>
                 </div>
                 <span className="tiny muted">

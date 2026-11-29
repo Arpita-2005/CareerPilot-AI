@@ -37,10 +37,6 @@ export default function Loading() {
           </div>
         ))}
       </div>
-
-      <p className="tiny muted" style={{ marginTop: 18, textAlign: "center" }}>
-        Loading your plan…
-      </p>
     </main>
   );
 }

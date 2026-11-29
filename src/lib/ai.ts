@@ -31,16 +31,18 @@ const EXPLICIT_BASE_URL = process.env.LLM_BASE_URL?.trim();
  */
 function resolveBaseUrl(): string {
   if (EXPLICIT_BASE_URL) return EXPLICIT_BASE_URL.replace(/\/+$/, "");
-  const model = (process.env.LLM_MODEL || "").toLowerCase();
-  if (model.startsWith("gemini")) {
+  const model = (process.env.GEMINI_MODEL || process.env.LLM_MODEL || "").toLowerCase();
+  // A Gemini model, or a Google AI Studio key, means the Gemini endpoint.
+  if (model.startsWith("gemini") || (process.env.GEMINI_API_KEY || "").trim().length > 0) {
     return "https://generativelanguage.googleapis.com/v1beta/openai";
   }
   return "https://api.groq.com/openai/v1";
 }
 
 const BASE_URL = resolveBaseUrl();
-const MODEL = process.env.LLM_MODEL || "llama-3.3-70b-versatile";
-const API_KEY = process.env.LLM_API_KEY || "";
+/** GEMINI_* is the documented pair; LLM_* is kept for existing deployments. */
+const MODEL = process.env.GEMINI_MODEL || process.env.LLM_MODEL || "gemini-2.5-flash";
+const API_KEY = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || "";
 
 /**
  * Ordered models to try for one generation.

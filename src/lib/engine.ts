@@ -91,6 +91,41 @@ export function levelWord(level: number): string {
   return LEVEL_WORDS[idx];
 }
 
+/**
+ * Human label for a gap priority score.
+ *
+ * The engine ranks gaps numerically, but a bare "16" means nothing to a
+ * student, so the UI shows a band and keeps the raw score in a tooltip.
+ */
+export function impactLabel(priority: number): "High" | "Medium" | "Low" {
+  if (priority >= 8) return "High";
+  if (priority >= 4) return "Medium";
+  return "Low";
+}
+
+/** Names that are test junk rather than a real student's name. */
+const NAME_BLOCKLIST = new Set([
+  "hii", "hi", "hey", "hello", "test", "testing", "demo", "user", "student",
+  "abc", "abcd", "asdf", "na", "none", "null", "undefined", "admin", "x",
+]);
+
+/**
+ * First name for greetings, falling back to "there".
+ *
+ * Profiles created during early testing hold placeholder names such as "hii";
+ * every greeting reads through here so the UI never shows them.
+ */
+export function displayName(...candidates: Array<string | null | undefined>): string {
+  for (const candidate of candidates) {
+    const clean = (candidate ?? "").trim().replace(/\s+/g, " ");
+    if (clean.length < 2) continue;
+    const first = clean.split(" ")[0];
+    if (first.length < 2 || NAME_BLOCKLIST.has(first.toLowerCase())) continue;
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+  return "there";
+}
+
 /* ------------------------------------------------------------------ profile */
 
 export async function getProfile(userId: string): Promise<Profile | undefined> {

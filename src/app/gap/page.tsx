@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Empty, StepDots, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
-import { getProfile, latestGap, levelWord, readinessFor, resourcesForSkill } from "@/lib/engine";
+import { getProfile, impactLabel, latestGap, levelWord, readinessFor, resourcesForSkill } from "@/lib/engine";
 import { analyzeGapAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
 import { ReadinessCard } from "@/components/readiness";
-import { AiActivity } from "@/components/ai-log";
-import { aiProviderLabel, aiUsageSummary } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +66,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
         <div className="spread" style={{ gap: 22, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div>
             <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-              <AiTag generatedBy={gap.generated_by} model={gap.model} />
+              <AiTag generatedBy={gap.generated_by} />
               <Badge tone="rules">scores computed by rules engine</Badge>
             </div>
             <p className="lead" style={{ margin: "0 0 8px", maxWidth: 620 }}>{gap.narrative}</p>
@@ -92,10 +90,6 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
         </div>
       ) : null}
 
-      <div style={{ marginTop: 16 }}>
-        <AiActivity rows={await aiUsageSummary(user.id)} provider={aiProviderLabel()} />
-      </div>
-
       <div className="grid-2" style={{ margin: "16px 0" }}>
         <Card>
           <div className="label">The gap, in one sentence</div>
@@ -115,13 +109,16 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
         <div className="stack">
           {(await Promise.all(gap.gaps.map(async (item) => {
             const resources = await resourcesForSkill(item.skill_id);
+            const impact = impactLabel(item.priority);
             return (
               <div key={item.skill_id} className="card card-flat" style={{ padding: 16 }}>
                 <div className="spread" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
                   <div style={{ maxWidth: 560 }}>
                     <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
                       <strong style={{ fontSize: "0.98rem" }}>{item.name}</strong>
-                      <Badge tone={item.priority === 1 ? "bad" : item.priority === 2 ? "warn" : ""}>priority {item.priority}</Badge>
+                      <span title={`Impact ${impact}: how important this skill is for the role, multiplied by how far below the required level you are (score ${item.priority}).`}>
+                        <Badge tone={impact === "High" ? "bad" : impact === "Medium" ? "warn" : ""}>{impact} impact</Badge>
+                      </span>
                       {item.is_core ? <Badge>core</Badge> : null}
                     </div>
                     <div className="tiny muted">
@@ -148,7 +145,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                   <div style={{ minWidth: 160, flex: "0 0 auto" }}>
                     <Meter value={(item.effective_level / 5) * 100} good={false} />
                     <div className="tiny muted" style={{ marginTop: 6, textAlign: "right" }}>
-                      {item.effective_level.toFixed(1)} / {item.required_level} levels
+                      {levelWord(item.effective_level)} → needs {levelWord(item.required_level)}
                     </div>
                   </div>
                 </div>

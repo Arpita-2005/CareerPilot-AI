@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Meter, Kpi, AiTag } from "@/components/ui";
 import { requireUser } from "@/lib/session";
-import { getProfile, latestGap, progressStats, readinessFor } from "@/lib/engine";
+import { displayName, getProfile, latestGap, progressStats, readinessFor } from "@/lib/engine";
 import { togglePassportAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
 import { ReadinessCard } from "@/components/readiness";
@@ -30,7 +30,7 @@ export default async function DashboardPage() {
     <Shell user={user} active="/dashboard">
       <PageHead
         eyebrow="Career command centre"
-        title={`Welcome back, ${profile?.full_name?.split(" ")[0] || user.name.split(" ")[0]}`}
+        title={`Welcome back, ${displayName(profile?.full_name, user.name)}`}
         lead={
           gap
             ? `Target: ${gap.role.title}. Readiness ${gap.readiness}% — the plan below is the shortest path from here.`
@@ -135,7 +135,7 @@ export default async function DashboardPage() {
             <Card>
               <div className="spread" style={{ marginBottom: 10 }}>
                 <h2 style={{ margin: 0, fontSize: "1.02rem" }}>Readiness</h2>
-                <AiTag generatedBy={gap.generated_by} model={gap.model} />
+                <AiTag generatedBy={gap.generated_by} />
               </div>
               <Meter value={gap.readiness} good={gap.readiness >= 65} />
               <p className="small muted" style={{ margin: "10px 0 0" }}>{gap.identified_gap}</p>

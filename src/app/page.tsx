@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Shell } from "@/components/ui";
 import { optionalUser } from "@/lib/session";
-import { isAIEnabled, aiProviderLabel } from "@/lib/ai";
+import { isAIEnabled } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +51,7 @@ export default async function LandingPage() {
       <section style={{ padding: "34px 0 18px", maxWidth: 860 }}>
         <div className="row" style={{ gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
           <span className="badge badge-ai">✦ AI career development platform</span>
-          <span className="badge">{aiOn ? `Live model: ${aiProviderLabel()}` : "Runs on the built-in engine"}</span>
+          <span className="badge">{aiOn ? "AI explanations enabled" : "Runs on the built-in rules engine"}</span>
         </div>
 
         <h1 style={{ fontSize: "clamp(2.1rem, 5.4vw, 3.6rem)", lineHeight: 1.05, margin: "0 0 18px", letterSpacing: "-0.02em" }}>
@@ -138,7 +138,7 @@ export default async function LandingPage() {
             <span className="tiny muted">
               {aiOn
                 ? "AI explanations are enabled for this deployment."
-                : "Set LLM_API_KEY (Groq, Google AI Studio or OpenRouter free tiers) to enable generated explanations."}
+                : "Set GEMINI_API_KEY (Google AI Studio free tier) to enable generated explanations. Everything else keeps working without it."}
             </span>
           </div>
         </div>
