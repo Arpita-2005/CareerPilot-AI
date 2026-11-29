@@ -1,4 +1,5 @@
-import { chromium } from '/opt/appjet/browser/node_modules/playwright/index.js';
+import pkg from '/opt/appjet/browser/node_modules/playwright/index.js';
+const { chromium } = pkg;
 import fs from 'node:fs';
 const BASE = 'https://q88d7q53mx.dev.ap-jt.com';
 const OUT = 'docs/screenshots';
