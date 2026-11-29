@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Shell, PageHead, Card, Badge, Empty, StepDots } from "@/components/ui";
 import { requireUser } from "@/lib/session";
-import { assessmentSkills, getProfile, levelWord } from "@/lib/engine";
-import { submitAssessmentAction } from "@/lib/actions";
+import { assessmentSkills, buildGap, getProfile, levelWord } from "@/lib/engine";
+import { attemptSummary, answersConfidence, confidenceLabel, quizProgress } from "@/lib/quiz";
+import { startAssessmentAction } from "@/lib/actions";
 import { SubmitButton } from "@/components/submit";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function AssessmentPage() {
   if (!roleId) {
     return (
       <Shell user={user} active="/assessment">
-        <PageHead eyebrow="Step 3 of 4" title="Skill assessment" lead="Scored questions for your target role." />
+        <PageHead eyebrow="Step 3 of 4" title="Skill assessment" lead="Short, adaptive quizzes for your target role." />
         <Empty
           title="Pick a target role first"
           body="The assessment selects the skills that matter for your chosen role, so choose one during career discovery."
@@ -25,16 +26,21 @@ export default async function AssessmentPage() {
     );
   }
 
-  const skills = await assessmentSkills(user.id, roleId, 6);
-  const totalItems = skills.reduce((sum, skill) => sum + skill.items.length, 0);
+  const [skills, attempts, gap] = await Promise.all([
+    assessmentSkills(user.id, roleId, 12),
+    attemptSummary(user.id),
+    buildGap(user.id, roleId),
+  ]);
+
+  const requiredCount = gap.gaps.length + gap.existing.length;
 
   if (skills.length === 0) {
     return (
       <Shell user={user} active="/assessment">
-        <PageHead eyebrow="Step 3 of 4" title="Skill assessment" lead="No unanswered skills found for this role." />
+        <PageHead eyebrow="Step 3 of 4" title="Skill assessment" lead="No question bank for this role yet." />
         <Empty
-          title="Nothing left to assess"
-          body="Every skill for this role already has a scored result. Re-run the gap analysis to see where you stand, or explore another role."
+          title="No questions for these skills yet"
+          body="Every skill for this role is already scored, or has no question bank. Re-run the gap analysis to see where you stand."
           cta={<Link href="/gap" className="btn btn-primary">Open gap analysis →</Link>}
         />
       </Shell>
@@ -48,52 +54,99 @@ export default async function AssessmentPage() {
         title="Prove what you know"
         lead={
           <>
-            {totalItems} questions across {skills.length} skills for your target role. Answer honestly — a wrong answer lowers your
-            estimate, which makes your roadmap more accurate, not worse.
+            One short quiz per skill. Each answer changes the difficulty of the next question, and you see the explanation straight
+            away. Stop anytime — your progress is saved.
           </>
         }
       />
 
       <StepDots steps={["Profile", "Discover", "Assess", "Roadmap"]} current={2} />
 
-      <form action={submitAssessmentAction} className="stack" style={{ marginTop: 20 }}>
-        {skills.map((skill, skillIndex) => (
-          <Card key={skill.skill_id}>
-            <div className="spread" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-              <h2 style={{ margin: 0, fontSize: "1.02rem" }}>
-                <span className="mono muted" style={{ marginRight: 8 }}>{String(skillIndex + 1).padStart(2, "0")}</span>
-                {skill.name}
-              </h2>
-              <Badge>Current: {levelWord(skill.current)}</Badge>
-            </div>
+      <div className="row" style={{ gap: 10, flexWrap: "wrap", margin: "18px 0" }}>
+        <Badge>{skills.length} skills with a question bank</Badge>
+        {requiredCount > skills.length ? (
+          <span className="tiny muted">
+            {requiredCount - skills.length} more skills are needed for this role but have no questions yet — the roadmap still covers
+            them.
+          </span>
+        ) : null}
+      </div>
 
-            <div className="stack">
-              {skill.items.map((item, itemIndex) => (
-                <div key={item.id} className="card card-flat" style={{ padding: 16 }}>
-                  <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-                    <span className="tiny mono muted">Q{skillIndex + 1}.{itemIndex + 1}</span>
-                    <span className="tiny muted">difficulty {item.difficulty}/5</span>
-                  </div>
-                  <p style={{ margin: "0 0 12px", lineHeight: 1.5 }}>{item.prompt}</p>
-                  <div className="stack-sm">
-                    {item.options.map((option, optionIndex) => (
-                      <label key={optionIndex} className="row" style={{ gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
-                        <input type="radio" name={`item:${item.id}`} value={optionIndex} required={itemIndex === 0} style={{ marginTop: 4 }} />
-                        <span className="small" style={{ lineHeight: 1.5 }}>{option}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        ))}
+      <div className="stack">
+        {skills.map((skill) => {
+          const summary = attempts.get(skill.skill_id);
+          const based = summary?.total ?? 0;
+          const confidence = answersConfidence(based);
+          return (
+            <SkillRow
+              key={skill.skill_id}
+              userId={user.id}
+              skillId={skill.skill_id}
+              name={skill.name}
+              current={skill.current}
+              based={based}
+              correct={summary?.correct ?? 0}
+              confidenceLabelText={confidenceLabel(confidence)}
+            />
+          );
+        })}
+      </div>
 
-        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-          <SubmitButton pendingLabel="Scoring answers & analysing gaps…">Submit answers &amp; analyse gaps →</SubmitButton>
-          <span className="small muted">Your score updates the gap analysis immediately.</span>
-        </div>
-      </form>
+      <Card className="card-flat" style={{ marginTop: 18 }}>
+        <p className="small muted" style={{ margin: 0 }}>
+          Levels are capped honestly: a quiz without a correct difficulty 4+ answer can reach <strong>working</strong> at most, so
+          nobody is called an expert after two easy questions.
+        </p>
+      </Card>
     </Shell>
+  );
+}
+
+async function SkillRow({
+  userId,
+  skillId,
+  name,
+  current,
+  based,
+  correct,
+  confidenceLabelText,
+}: {
+  userId: string;
+  skillId: string;
+  name: string;
+  current: number;
+  based: number;
+  correct: number;
+  confidenceLabelText: string;
+}) {
+  const progress = await quizProgress(userId, skillId, "assess");
+  const inProgress = progress.answered > 0 && !progress.finished;
+  const action = progress.finished ? "Retake" : inProgress ? "Continue" : "Start";
+
+  return (
+    <Card>
+      <div className="spread" style={{ gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ maxWidth: 560 }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+            <strong style={{ fontSize: "1.02rem" }}>{name}</strong>
+            <Badge tone={current >= 4 ? "good" : current >= 3 ? "warn" : ""}>Current: {levelWord(current)}</Badge>
+            {inProgress ? <Badge tone="warn">{progress.answered} of {progress.target} answered — saved</Badge> : null}
+          </div>
+          <div className="tiny muted">
+            {based > 0
+              ? `Based on ${based} answers (${correct} correct) · ${confidenceLabelText}`
+              : "Not assessed yet — 6 adaptive questions, about 4 minutes."}
+          </div>
+        </div>
+
+        <form action={startAssessmentAction}>
+          <input type="hidden" name="skillId" value={skillId} />
+          <input type="hidden" name="mode" value="assess" />
+          <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Opening…">
+            {action} quiz →
+          </SubmitButton>
+        </form>
+      </div>
+    </Card>
   );
 }

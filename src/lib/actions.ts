@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { all, nowIso, one, run, uid } from "./db";
 import { createSession, createUser, destroySession, findUserByEmail, verifyPassword } from "./auth";
 import { requireUser } from "./session";
+import { answerQuiz, openQuiz } from "./quiz";
 import { DEMO_EMAIL, DEMO_PASSWORD, ensureSeeded } from "./seed";
 import { ensureDemoJourney } from "./demo";
 import {
@@ -32,8 +33,7 @@ function text(formData: FormData, key: string, fallback = ""): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function int(formData: FormData, key: string, fallback: number, min: number, max: number): number {
-  const parsed = Number.parseInt(text(formData, key), 10);
+function int(formData: FormData, key: string, fallback: number, min: number, max: number): number {  const parsed = Number.parseInt(text(formData, key), 10);
   if (Number.isNaN(parsed)) return fallback;
   return Math.max(min, Math.min(max, parsed));
 }
@@ -217,6 +217,36 @@ export async function submitAssessmentAction(formData: FormData): Promise<void> 
   redirect("/gap?assessed=1");
 }
 
+/* ------------------------------------------------------------- quiz flow */
+
+export async function startAssessmentAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const skillId = text(formData, "skillId");
+  const mode = text(formData, "mode", "assess") === "verify" ? "verify" : "assess";
+  if (!skillId) redirect("/assessment");
+
+  await openQuiz(user.id, skillId, mode);
+  revalidatePath("/assessment");
+  redirect(`/assessment/${skillId}?mode=${mode}`);
+}
+
+export async function answerAssessmentAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const skillId = text(formData, "skillId");
+  const mode = text(formData, "mode", "assess") === "verify" ? "verify" : "assess";
+  const itemId = text(formData, "itemId");
+  const choice = Number(text(formData, "choice", "-1"));
+  if (!skillId || !itemId || !Number.isFinite(choice) || choice < 0) redirect("/assessment");
+
+  await answerQuiz(user.id, skillId, mode, itemId, choice);
+
+  revalidatePath("/assessment");
+  revalidatePath("/gap");
+  revalidatePath("/roadmap");
+  revalidatePath("/dashboard");
+  redirect(`/assessment/${skillId}?mode=${mode}`);
+}
+
 /* ---------------------------------------------------------------- roadmap */
 
 async function buildAndSaveRoadmap(userId: string, roleId: string, weeklyHours: number, timelineWeeks: number) {
@@ -300,21 +330,38 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
   const status = text(formData, "status", "suggested");
   if (!projectId) redirect("/projects");
 
-  await run("UPDATE project_recs SET status = ? WHERE user_id = ? AND project_id = ?", [status, user.id, projectId]);
-
   if (status === "built") {
+    // "Shipped" is evidence, not a button: it needs a public link and a reflection.
+    const evidenceUrl = text(formData, "evidenceUrl").trim().slice(0, 400);
+    const reflection = text(formData, "reflection").trim().slice(0, 300);
+    if (!isEvidenceUrl(evidenceUrl) || reflection.length < 10) {
+      redirect("/projects?error=evidence");
+    }
+
     const project = await one<{ title: string; skills: string }>("SELECT title, skills FROM projects WHERE id = ?", [projectId]);
+    await run(
+      "UPDATE project_recs SET status = ?, evidence_url = ?, reflection = ?, shipped_at = ? WHERE user_id = ? AND project_id = ?",
+      [status, evidenceUrl, reflection, nowIso(), user.id, projectId],
+    );
+
     await run("INSERT INTO progress_events (id, user_id, type, entity_id, label, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
       uid("ev"),
       user.id,
       "project_built",
       projectId,
       `Shipped project: ${project?.title ?? projectId}`,
-      "{}",
+      JSON.stringify({ evidence_url: evidenceUrl }),
       nowIso(),
     ]);
+
     if (project) {
-      for (const skillId of JSON.parse(project.skills) as string[]) {
+      let skills: string[] = [];
+      try {
+        skills = JSON.parse(project.skills) as string[];
+      } catch {
+        skills = [];
+      }
+      for (const skillId of skills) {
         const row = await one<{ evidence: number }>("SELECT evidence FROM profile_skills WHERE user_id = ? AND skill_id = ?", [
           user.id,
           skillId,
@@ -322,10 +369,13 @@ export async function setProjectStatusAction(formData: FormData): Promise<void> 
         if (row) await upsertSkill(user.id, skillId, { evidence: Math.min(3, row.evidence + 1) });
       }
     }
+  } else {
+    await run("UPDATE project_recs SET status = ? WHERE user_id = ? AND project_id = ?", [status, user.id, projectId]);
   }
 
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  revalidatePath("/passport");
 }
 
 /* ------------------------------------------------------------------ coach */
