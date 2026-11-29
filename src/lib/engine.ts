@@ -1058,10 +1058,15 @@ export type ProjectMatch = {
   rubric: string[];
   est_hours: number;
   portfolio_blurb: string;
+  checklist: string[];
+  judging: string;
+  fallback: string;
   rationale: string;
   closes: string[];
   score: number;
   status: string;
+  evidence_url: string | null;
+  reflection: string | null;
 };
 
 export async function matchProjects(userId: string, roleId: string, limit = 3): Promise<ProjectMatch[]> {
@@ -1078,15 +1083,23 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
     rubric: string;
     est_hours: number;
     portfolio_blurb: string;
+    role_id: string;
+    checklist: string;
+    judging: string;
+    fallback: string;
   }>("SELECT * FROM projects");
 
-  const statuses = new Map(
-    (await all<{ project_id: string; status: string }>("SELECT project_id, status FROM project_recs WHERE user_id = ?", [userId])).map(
-      (row) => [row.project_id, row.status],
-    ),
-  );
+  // Prefer briefs written for this role; legacy generic briefs stay as a fallback.
+  const roleProjects = projects.filter((project) => project.role_id === roleId);
+  const pool = roleProjects.length > 0 ? roleProjects : projects;
 
-  const scored = await Promise.all(projects.map(async (project) => {
+  const recs = await all<{ project_id: string; status: string; evidence_url: string | null; reflection: string | null }>(
+    "SELECT project_id, status, evidence_url, reflection FROM project_recs WHERE user_id = ?",
+    [userId],
+  );
+  const statuses = new Map(recs.map((row) => [row.project_id, row]));
+
+  const scored = await Promise.all(pool.map(async (project) => {
     const skillIds = parseJson<string[]>(project.skills, []);
     const closes = skillIds.filter((id) => gapSkillIds.has(id));
     const known = skillIds.filter((id) => (levels.get(id)?.effective_level ?? 0) >= 2).length;
@@ -1107,10 +1120,15 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
       skillNames,
       deliverables: parseJson<string[]>(project.deliverables, []),
       rubric: parseJson<string[]>(project.rubric, []),
+      checklist: parseJson<string[]>(project.checklist, []),
+      judging: project.judging,
+      fallback: project.fallback,
       rationale,
       closes: await Promise.all(closes.map(nameOfSkill)),
       score,
-      status: statuses.get(project.id) ?? "suggested",
+      status: statuses.get(project.id)?.status ?? "suggested",
+      evidence_url: statuses.get(project.id)?.evidence_url ?? null,
+      reflection: statuses.get(project.id)?.reflection ?? null,
     };
   }));
 
@@ -1119,8 +1137,27 @@ export async function matchProjects(userId: string, roleId: string, limit = 3): 
 
 export async function saveProjectRecommendations(userId: string, matches: ProjectMatch[]): Promise<void> {
   await tx(async () => {
-    await run("DELETE FROM project_recs WHERE user_id = ?", [userId]);
+    const existing = await all<{ project_id: string }>("SELECT project_id FROM project_recs WHERE user_id = ?", [userId]);
+    const keep = new Set(matches.map((match) => match.id));
+    // Drop only briefs that are no longer recommended: a shipped project keeps
+    // its status, evidence link and reflection across re-plans.
+    for (const row of existing) {
+      if (!keep.has(row.project_id)) {
+        await run("DELETE FROM project_recs WHERE user_id = ? AND project_id = ?", [userId, row.project_id]);
+      }
+    }
     for (const [idx, match] of matches.entries()) {
+      const found = existing.some((row) => row.project_id === match.id);
+      if (found) {
+        await run("UPDATE project_recs SET rationale = ?, gap_skills = ?, rank = ? WHERE user_id = ? AND project_id = ?", [
+          match.rationale,
+          JSON.stringify(match.closes),
+          idx + 1,
+          userId,
+          match.id,
+        ]);
+        continue;
+      }
       await run(
         "INSERT INTO project_recs (id, user_id, project_id, rationale, gap_skills, rank, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [uid("pr"), userId, match.id, match.rationale, JSON.stringify(match.closes), idx + 1, match.status, nowIso()],
