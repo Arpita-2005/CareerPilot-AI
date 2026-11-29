@@ -651,3 +651,71 @@ table.clean td {
     transform: none;
   }
 }
+
+/* ---- pending / loading affordances (server actions) ---- */
+.spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  display: inline-block;
+  animation: cp-spin 0.7s linear infinite;
+  vertical-align: -2px;
+  flex: 0 0 auto;
+}
+.spinner-dark {
+  border-color: rgba(0, 0, 0, 0.25);
+  border-top-color: var(--ink, #fff);
+}
+.pending-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pending-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.btn[disabled] {
+  opacity: 0.72;
+  cursor: progress;
+}
+.check-pending {
+  cursor: progress;
+}
+
+/* ---- skeleton loading ---- */
+.skel {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+  background-size: 200% 100%;
+  animation: cp-shimmer 1.3s ease-in-out infinite;
+  border-radius: 10px;
+}
+.skel-line {
+  height: 12px;
+  margin-bottom: 10px;
+}
+
+@keyframes cp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cp-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .skel {
+    animation: none;
+  }
+}

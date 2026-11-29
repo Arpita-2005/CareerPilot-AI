@@ -64,8 +64,8 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
         <div className="spread" style={{ gap: 22, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div>
             <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-              <Badge tone="ai">AI analysis</Badge>
               <AiTag generatedBy={gap.generated_by} model={gap.model} />
+              <Badge tone="rules">scores computed by rules engine</Badge>
             </div>
             <p className="lead" style={{ margin: "0 0 8px", maxWidth: 620 }}>{gap.narrative}</p>
             <p className="tiny muted" style={{ margin: 0 }}>
