@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shell, PageHead, Card, Badge, Empty, StepDots } from "@/components/ui";
+import { Shell, PageHead, Card, Badge, Empty } from "@/components/ui";
 import { requireUser } from "@/lib/session";
 import { assessmentSkills, buildGap, getProfile, levelWord } from "@/lib/engine";
 import { attemptSummary, answersConfidence, confidenceLabel, quizProgress } from "@/lib/quiz";
@@ -16,7 +16,7 @@ export default async function AssessmentPage() {
   if (!roleId) {
     return (
       <Shell user={user} active="/assessment">
-        <PageHead eyebrow="Step 3 of 4" title="Skill assessment" lead="Short, adaptive quizzes for your target role." />
+        <PageHead eyebrow="Assess" title="Skill assessment" lead="Short, adaptive quizzes for your target role." />
         <Empty
           title="Pick a target role first"
           body="The assessment selects the skills that matter for your chosen role, so choose one during career discovery."
@@ -37,7 +37,7 @@ export default async function AssessmentPage() {
   if (skills.length === 0) {
     return (
       <Shell user={user} active="/assessment">
-        <PageHead eyebrow="Step 3 of 4" title="Skill assessment" lead="No question bank for this role yet." />
+        <PageHead eyebrow="Assess" title="Skill assessment" lead="No question bank for this role yet." />
         <Empty
           title="No questions for these skills yet"
           body="Every skill for this role is already scored, or has no question bank. Re-run the gap analysis to see where you stand."
@@ -50,17 +50,10 @@ export default async function AssessmentPage() {
   return (
     <Shell user={user} active="/assessment">
       <PageHead
-        eyebrow="Step 3 of 4"
+        eyebrow="Assess"
         title="Prove what you know"
-        lead={
-          <>
-            One short quiz per skill. Each answer changes the difficulty of the next question, and you see the explanation straight
-            away. Stop anytime — your progress is saved.
-          </>
-        }
+        lead="One short quiz per skill. Questions adapt to your answers and you see why after each one. Stop anytime — progress is saved."
       />
-
-      <StepDots steps={["Profile", "Discover", "Assess", "Roadmap"]} current={2} />
 
       <div className="row" style={{ gap: 10, flexWrap: "wrap", margin: "18px 0" }}>
         <Badge>{skills.length} skills with a question bank</Badge>
@@ -91,13 +84,6 @@ export default async function AssessmentPage() {
           );
         })}
       </div>
-
-      <Card className="card-flat" style={{ marginTop: 18 }}>
-        <p className="small muted" style={{ margin: 0 }}>
-          Levels are capped honestly: a quiz without a correct difficulty 4+ answer can reach <strong>working</strong> at most, so
-          nobody is called an expert after two easy questions.
-        </p>
-      </Card>
     </Shell>
   );
 }
