@@ -73,7 +73,7 @@ export function MobileNav({ active }: { active?: string }) {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="sheet-head">
-              <span className="tiny mono">More sections</span>
+              <span className="tiny">More sections</span>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
                 Close
               </button>

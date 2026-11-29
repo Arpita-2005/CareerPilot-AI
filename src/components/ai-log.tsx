@@ -75,7 +75,7 @@ export function AiActivity({ rows, provider }: { rows: AiRun[]; provider: string
             >
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: "0.9rem" }}>{label(row.feature)}</div>
-                <div className="tiny muted mono" style={{ marginTop: 2 }}>
+                <div className="tiny muted" style={{ marginTop: 2 }}>
                   {row.provider} · {row.model || "default model"}
                 </div>
               </div>

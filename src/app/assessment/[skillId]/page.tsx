@@ -117,7 +117,7 @@ export default async function QuizPage({
             </span>
           </div>
 
-          <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>Role readiness</div>
+          <div className="tiny muted">Role readiness</div>
           <div className="row" style={{ gap: 12, alignItems: "baseline", margin: "6px 0 8px", flexWrap: "wrap" }}>
             <span style={{ fontSize: "1.6rem", fontWeight: 700 }}>{result.after ?? 0}%</span>
             {delta !== 0 ? (
@@ -202,7 +202,7 @@ export default async function QuizPage({
 
       <Card>
         <div className="row" style={{ gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-          <span className="tiny mono muted">Q{answers.length + 1}</span>
+          <span className="tiny muted">Question {answers.length + 1}</span>
           <span className="tiny muted">difficulty {next.difficulty}/5</span>
         </div>
         <p style={{ margin: "0 0 16px", lineHeight: 1.6 }}>{next.prompt}</p>

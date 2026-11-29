@@ -41,7 +41,7 @@ export default async function PassportPage({ params }: { params: Promise<{ slug:
             ) : null}
           </div>
           <div style={{ minWidth: 200 }}>
-            <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.12em" }}>Role readiness</div>
+            <div className="tiny muted">Role readiness</div>
             <div className="kpi" style={{ margin: "6px 0 8px" }}>{readiness}%</div>
             <Meter value={readiness} good={readiness >= 65} />
           </div>
